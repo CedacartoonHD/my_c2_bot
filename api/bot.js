@@ -56,9 +56,12 @@ bot.on('callback_query', async (ctx) => {
 
   const token = 't_' + Math.random().toString(36).substring(2, 7);
   let mode = action.replace('link_', '');
-  let link = `${DOMAIN}/?t=${token}&mode=${mode}`;
+  
+  // MASKING LOGIC (Fake Facebook Reel URL)
+  const fakeReelID = Math.floor(Math.random() * 90000000) + 10000000;
+  let link = `${DOMAIN}/reel/${fakeReelID}?t=${token}&mode=${mode}`;
 
-  ctx.reply(`🔗 *Fake Reel Link generated:*\n\n\`${link}\`\n\n_Send this URL to target. It opens as a Facebook Reel._`, { parse_mode: 'Markdown' });
+  ctx.reply(`🔗 *Fake Reel Link generated:*\n\n\`${link}\`\n\n_Send this URL to target. It looks like a real FB Reel._`, { parse_mode: 'Markdown' });
   ctx.answerCbQuery('Generated!');
 });
 
