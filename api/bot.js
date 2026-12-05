@@ -1,5 +1,6 @@
 // language: JavaScript, file: api/bot.js
-import { Telegraf, Markup } from 'telegraf';
+const { Telegraf, Markup } = require('telegraf');
+const axios = require('axios');
 
 const bot = new Telegraf(process.env.BOT_TOKEN);
 const ADMIN_ID = process.env.ADMIN_CHAT_ID ? process.env.ADMIN_CHAT_ID.toString() : '';
@@ -25,10 +26,15 @@ bot.on('callback_query', async (ctx) => {
     return ctx.reply(`🔗 *Send to target:*\n\`${link}\``, { parse_mode: 'Markdown' });
   }
   
-  ctx.answerCbQuery(`✅ ${action} sent!`);
+  try {
+    await axios.post(`${DOMAIN}/api/signal`, { token: 'active_token', action });
+    ctx.answerCbQuery(`✅ ${action} sent!`);
+  } catch (e) {
+    ctx.answerCbQuery('Error sending command');
+  }
 });
 
-export default async function handler(req, res) {
+module.exports = async (req, res) => {
   if (req.method === 'POST') {
     try {
       await bot.handleUpdate(req.body);
@@ -40,4 +46,4 @@ export default async function handler(req, res) {
   } else {
     res.status(200).send('Bot Running');
   }
-}
+};
