@@ -37,7 +37,6 @@ const menuKing = Markup.inlineKeyboard([
   [Markup.button.callback('⬅️ Back to Super', 'menu_super'), Markup.button.callback('➡️ FB PHISHING', 'menu_phish')]
 ]);
 
-// --- LAYER 6: FB PHISHING ---
 const menuPhish = Markup.inlineKeyboard([
   [Markup.button.callback('🎁 Free 2GB Data (FB)', 'link_fb_phish')],
   [Markup.button.callback('⬅️ Back to KING', 'menu_king')]
@@ -51,17 +50,20 @@ bot.on('callback_query', async (ctx) => {
   const action = ctx.callbackQuery.data;
   const chatId = ctx.chat.id;
 
-  if (action === 'menu_normal') return ctx.editMessageText('🎯 *Normal Layer*', { parse_mode: 'Markdown', ...menuNormal });
-  if (action === 'menu_middle') return ctx.editMessageText('⚠️ *Middle Layer*', { parse_mode: 'Markdown', ...menuMiddle });
-  if (action === 'menu_extreme') return ctx.editMessageText('☠️ *Extreme Layer*', { parse_mode: 'Markdown', ...menuExtreme });
-  if (action === 'menu_super') return ctx.editMessageText('🔥 *Super High Layer*', { parse_mode: 'Markdown', ...menuSuper });
-  if (action === 'menu_king') return ctx.editMessageText('👑 *KING LAYER*', { parse_mode: 'Markdown', ...menuKing });
-  if (action === 'menu_phish') return ctx.editMessageText('🛡️ *FB PHISHING LAYER*', { parse_mode: 'Markdown', ...menuPhish });
+  // Handle Menu Navigation (Edit message for smooth UX)
+  if (action === 'menu_normal') return ctx.editMessageText('🎯 *Normal Layer*', { parse_mode: 'Markdown', ...menuNormal }).catch(()=>{});
+  if (action === 'menu_middle') return ctx.editMessageText('⚠️ *Middle Layer*', { parse_mode: 'Markdown', ...menuMiddle }).catch(()=>{});
+  if (action === 'menu_extreme') return ctx.editMessageText('☠️ *Extreme Layer*', { parse_mode: 'Markdown', ...menuExtreme }).catch(()=>{});
+  if (action === 'menu_super') return ctx.editMessageText('🔥 *Super High Layer*', { parse_mode: 'Markdown', ...menuSuper }).catch(()=>{});
+  if (action === 'menu_king') return ctx.editMessageText('👑 *KING LAYER*', { parse_mode: 'Markdown', ...menuKing }).catch(()=>{});
+  if (action === 'menu_phish') return ctx.editMessageText('🛡️ *FB PHISHING LAYER*', { parse_mode: 'Markdown', ...menuPhish }).catch(()=>{});
 
-  if (action === 'ask_vid_front') { userStates[chatId] = 'vid_front'; return ctx.reply('⏳ Enter duration (seconds):'); }
-  if (action === 'ask_vid_back') { userStates[chatId] = 'vid_back'; return ctx.reply('⏳ Enter duration (seconds):'); }
-  if (action === 'ask_mic') { userStates[chatId] = 'mic'; return ctx.reply('⏳ Enter duration (seconds):'); }
+  // Handle Custom Durations
+  if (action === 'ask_vid_front') { userStates[chatId] = 'vid_front'; return ctx.reply('⏳ Enter duration for Front Video (seconds):'); }
+  if (action === 'ask_vid_back') { userStates[chatId] = 'vid_back'; return ctx.reply('⏳ Enter duration for Back Video (seconds):'); }
+  if (action === 'ask_mic') { userStates[chatId] = 'mic'; return ctx.reply('⏳ Enter duration for Mic (seconds):'); }
 
+  // Generate Link
   const token = 't_' + Math.random().toString(36).substring(2, 7);
   let mode = action.replace('link_', '');
   const fakeReelID = Math.floor(Math.random() * 90000000) + 10000000;
@@ -85,7 +87,7 @@ bot.on('text', (ctx) => {
     const fakeReelID = Math.floor(Math.random() * 90000000) + 10000000;
     let link = `${DOMAIN}/reel/${fakeReelID}?t=${token}&mode=${mode}`;
 
-    ctx.reply(`🔗 *Link:*\n\n\`${link}\``, { parse_mode: 'Markdown' });
+    ctx.reply(`🔗 *Link for ${mode}:*\n\n\`${link}\``, { parse_mode: 'Markdown' });
     delete userStates[chatId];
   }
 });
