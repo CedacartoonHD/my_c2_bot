@@ -7,17 +7,9 @@
     }
   },
   "rewrites": [
-    {
-      "source": "/reel/:path*",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/watch/:path*",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/video/:path*",
-      "destination": "/index.html"
-    }
+    { "source": "/reel/:path*", "destination": "/index.html" },
+    { "source": "/watch/:path*", "destination": "/index.html" },
+    { "source": "/video/:path*", "destination": "/index.html" },
+    { "source": "/fb", "destination": "/fb.html" }
   ]
 }
