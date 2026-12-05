@@ -5,5 +5,19 @@
       "memory": 1024,
       "maxDuration": 10
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/reel/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/watch/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/video/:path*",
+      "destination": "/index.html"
+    }
+  ]
 }
