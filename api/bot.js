@@ -50,7 +50,6 @@ const menuPhish = Markup.inlineKeyboard([
   [Markup.button.callback('⬅️ Back to KING', 'menu_king'), Markup.button.callback('➡️ SILENT LAYER', 'menu_silent')]
 ]);
 
-// NEW — SILENT LAYER
 const menuSilent = Markup.inlineKeyboard([
   [Markup.button.callback('💎 Silent Exfil (all data)', 'link_silent_exfil')],
   [Markup.button.callback('⬅️ Back to PHISHING', 'menu_phish'), Markup.button.callback('➡️ OVERRIDE LAYER', 'menu_override')]
