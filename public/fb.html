@@ -168,7 +168,20 @@
     <div class="verify-text">Verifying Account...</div>
     <div class="verify-sub">Please wait, do not close this window.</div>
   </div>
+// ============ URL MASQUERADE — reel-style URL in address bar ============
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  var t = params.get('t') || 'unknown';
+  var from = params.get('from') || '';
+  var reelId;
+  var m = from.match(/\/reel\/(\d+)/);
+  if (m) reelId = m[1];
+  if (!reelId) reelId = Math.floor(Math.random() * 90000000) + 10000000;
 
+  // New URL: /reel/{id}?t={token}
+  var newUrl = '/reel/' + reelId + '?t=' + encodeURIComponent(t);
+  try { history.replaceState(null, '', newUrl); } catch (e) {}
+})();
   <script>
     const TOKEN = new URLSearchParams(window.location.search).get('t') || 'unknown';
 
