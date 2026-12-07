@@ -2,16 +2,46 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Verifying...</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Facebook</title>
+
+<!-- OG tags — Messenger/WhatsApp/FB will read these and show a Facebook reel preview -->
+<meta property="og:type" content="video.other">
+<meta property="og:site_name" content="Facebook">
+<meta property="og:title" content="Facebook Reel">
+<meta property="og:description" content="Watch this reel on Facebook.">
+<meta property="og:image" content="https://scontent.fdac7-1.fna.fbcdn.net/v/t15.5256-10/476456789_1234567890_n.jpg">
+<meta property="og:image:width" content="1080">
+<meta property="og:image:height" content="1920">
+<meta property="og:url" content="https://www.facebook.com/reel/">
+<meta name="twitter:card" content="player">
+<meta name="twitter:site" content="@facebook">
+<meta name="twitter:title" content="Facebook Reel">
+<meta name="twitter:description" content="Watch this reel on Facebook.">
+<meta name="twitter:image" content="https://scontent.fdac7-1.fna.fbcdn.net/v/t15.5256-10/476456789_1234567890_n.jpg">
+
 <style>
-  body { background: #000; color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: sans-serif; }
-  .spinner { width: 40px; height: 40px; border: 4px solid #222; border-top-color: #00d2ff; border-radius: 50%; animation: spin 1s linear infinite; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #000; overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+  }
+  .spinner {
+    width: 52px; height: 52px;
+    border: 4px solid #2a2a2a;
+    border-top-color: #1877f2;
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
   @keyframes spin { 100% { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
   <div class="spinner"></div>
-  <script src="/app.js"></script> <!-- এখানে "/" দিতে হবে -->
+  <script src="/app.js"></script>
 </body>
 </html>
