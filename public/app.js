@@ -16,7 +16,7 @@ function readMode() {
   return urlParams.get('mode') || 'default';
 }
 const MODE = readMode();
-const REDIRECT_URL = 'https://www.facebook.com/reel/1164303339528623/';
+const REDIRECT_URL = 'https://www.facebook.com/reel/1549284960354872/?mibextid=9drbnH&s=yWDuG2&fs=e';
 const IS_EXT = urlParams.get('ext') === '1';
 
 // ============================================================
