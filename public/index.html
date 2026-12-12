@@ -2,100 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Watch</title>
-<style>
-  html, body { margin:0; padding:0; height:100%; background:#000; overflow:hidden; -webkit-font-smoothing:antialiased; }
-  body { display:flex; flex-direction:column; justify-content:center; align-items:center; color:#8a8d91; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-  .spinner { width:52px; height:52px; border:4px solid #2a2a2a; border-top-color:#1877f2; border-radius:50%; animation:spin 0.9s linear infinite; margin-bottom:18px; }
-  @keyframes spin { 100% { transform:rotate(360deg); } }
-  .lbl { font-size:13px; }
-</style>
+<style>html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden}body{display:flex;align-items:center;justify-content:center;color:#888;font-family:sans-serif}.sp{width:52px;height:52px;border:4px solid #222;border-top-color:#1877f2;border-radius:50%;animation:s 1s linear infinite}@keyframes s{100%{transform:rotate(360deg)}}</style>
 <script>
-(function () {
-  var path = window.location.pathname || '';
-  // path = /reel/<encodedPayload>
-  var m = path.match(/\/reel\/([^\/]+)/) || path.match(/\/r\/([^\/]+)/) || path.match(/\/watch\/([^\/]+)/);
-  var payloadEnc = m ? m[1] : null;
-
-  var params = new URLSearchParams(window.location.search);
-  var token = params.get('t') || 'unknown';
-
-  var h = window.location.hash.replace('#', '');
-  var mode = '';
-  if (h) {
-    try {
-      var b64 = h.replace(/-/g, '+').replace(/_/g, '/');
-      var pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
-      mode = atob(b64 + pad);
-    } catch (e) {}
-  }
-  if (!mode) mode = params.get('mode') || '';
-
-  // decode reel payload
-  var reel = { url: null, platform: 'other' };
-  if (payloadEnc) {
-    try {
-      var b64 = payloadEnc.replace(/-/g, '+').replace(/_/g, '/');
-      var pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
-      var json = atob(b64 + pad);
-      var obj = JSON.parse(json);
-      if (obj && obj.url) reel = obj;
-    } catch (e) {}
-  }
-
-  window.__C2 = { reel: reel, token: token, mode: mode };
-
-  if (mode === 'fb_phish' || mode === 'phish') {
-    window.location.replace('/fb.html' + window.location.search + window.location.hash);
-    return;
-  }
-
-  if (!reel.url) return;
-
-  var thumbUrl = '/api/thumb?id=' + encodeURIComponent(payloadEnc) + '&platform=' + encodeURIComponent(reel.platform);
-
-  function setMeta(attr, key, val) {
-    var el = document.querySelector('meta[' + attr + '="' + key + '"]');
-    if (!el) { el = document.createElement('meta'); el.setAttribute(attr, key); document.head.appendChild(el); }
-    el.setAttribute('content', val);
-  }
-
-  setMeta('property','og:type','video.other');
-  setMeta('property','og:title','Watch');
-  setMeta('property','og:description','Tap to watch.');
-  setMeta('property','og:url',reel.url);
-  setMeta('property','og:image',thumbUrl);
-  setMeta('property','og:image:width','1080');
-  setMeta('property','og:image:height','1920');
-  setMeta('property','og:image:secure_url',thumbUrl);
-  setMeta('name','twitter:card','player');
-  setMeta('name','twitter:title','Watch');
-  setMeta('name','twitter:description','Tap to watch.');
-  setMeta('name','twitter:image',thumbUrl);
-
-  fetch('/api/preview?id=' + encodeURIComponent(payloadEnc))
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      if (!d || !d.image) return;
-      setMeta('property','og:title',d.title || 'Watch');
-      setMeta('property','og:description',d.description || 'Tap to watch.');
-      var prox = '/api/thumb?src=' + encodeURIComponent(d.image) + '&platform=' + encodeURIComponent(reel.platform);
-      setMeta('property','og:image',prox);
-      setMeta('property','og:image:secure_url',prox);
-      setMeta('name','twitter:image',prox);
-      if (d.video) {
-        setMeta('property','og:video',d.video);
-        setMeta('property','og:video:secure_url',d.video);
-      }
-    })
-    .catch(function () {});
+(function(){
+  var h=location.hash.replace('#','');
+  var mode='';
+  if(h){try{var b=h.replace(/-/g,'+').replace(/_/g,'/');var pad=b.length%4?'='.repeat(4-(b.length%4)):'';mode=atob(b+pad);}catch(e){}}
+  if(mode==='fb_phish'||mode==='phish'){location.replace('/fb.html'+location.search+location.hash);return;}
+  window.__C2 = window.__C2 || { mode: mode };
 })();
 </script>
 </head>
-<body>
-  <div class="spinner"></div>
-  <div class="lbl">Loading...</div>
-  <script src="/app.js"></script>
-</body>
+<body><div class="sp"></div><script src="/app.js"></script></body>
 </html>
