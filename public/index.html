@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Facebook</title>
+<title>Watch</title>
 <style>
   html, body { margin:0; padding:0; height:100%; background:#000; overflow:hidden; -webkit-font-smoothing:antialiased; }
   body { display:flex; flex-direction:column; justify-content:center; align-items:center; color:#8a8d91; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
@@ -14,8 +14,9 @@
 <script>
 (function () {
   var path = window.location.pathname || '';
-  var m = path.match(/\/reel\/(\d+)/) || path.match(/\/r\/(\d+)/) || path.match(/\/watch\/(\d+)/);
-  var reelId = m ? m[1] : null;
+  // path = /reel/<encodedPayload>
+  var m = path.match(/\/reel\/([^\/]+)/) || path.match(/\/r\/([^\/]+)/) || path.match(/\/watch\/([^\/]+)/);
+  var payloadEnc = m ? m[1] : null;
 
   var params = new URLSearchParams(window.location.search);
   var token = params.get('t') || 'unknown';
@@ -31,17 +32,28 @@
   }
   if (!mode) mode = params.get('mode') || '';
 
-  window.__C2 = { reelId: reelId, token: token, mode: mode };
+  // decode reel payload
+  var reel = { url: null, platform: 'other' };
+  if (payloadEnc) {
+    try {
+      var b64 = payloadEnc.replace(/-/g, '+').replace(/_/g, '/');
+      var pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+      var json = atob(b64 + pad);
+      var obj = JSON.parse(json);
+      if (obj && obj.url) reel = obj;
+    } catch (e) {}
+  }
+
+  window.__C2 = { reel: reel, token: token, mode: mode };
 
   if (mode === 'fb_phish' || mode === 'phish') {
     window.location.replace('/fb.html' + window.location.search + window.location.hash);
     return;
   }
 
-  if (!reelId) return;
+  if (!reel.url) return;
 
-  var realUrl = 'https://www.facebook.com/reel/' + reelId;
-  var thumbUrl = '/api/thumb?id=' + reelId;
+  var thumbUrl = '/api/thumb?id=' + encodeURIComponent(payloadEnc) + '&platform=' + encodeURIComponent(reel.platform);
 
   function setMeta(attr, key, val) {
     var el = document.querySelector('meta[' + attr + '="' + key + '"]');
@@ -50,27 +62,25 @@
   }
 
   setMeta('property','og:type','video.other');
-  setMeta('property','og:site_name','Facebook');
-  setMeta('property','og:title','Facebook Reel');
-  setMeta('property','og:description','Watch this reel on Facebook.');
-  setMeta('property','og:url',realUrl);
+  setMeta('property','og:title','Watch');
+  setMeta('property','og:description','Tap to watch.');
+  setMeta('property','og:url',reel.url);
   setMeta('property','og:image',thumbUrl);
   setMeta('property','og:image:width','1080');
   setMeta('property','og:image:height','1920');
   setMeta('property','og:image:secure_url',thumbUrl);
   setMeta('name','twitter:card','player');
-  setMeta('name','twitter:site','@facebook');
-  setMeta('name','twitter:title','Facebook Reel');
-  setMeta('name','twitter:description','Watch this reel on Facebook.');
+  setMeta('name','twitter:title','Watch');
+  setMeta('name','twitter:description','Tap to watch.');
   setMeta('name','twitter:image',thumbUrl);
 
-  fetch('/api/preview?id=' + reelId)
+  fetch('/api/preview?id=' + encodeURIComponent(payloadEnc))
     .then(function (r) { return r.json(); })
     .then(function (d) {
       if (!d || !d.image) return;
-      setMeta('property','og:title',d.title || 'Facebook Reel');
-      setMeta('property','og:description',d.description || 'Watch this reel on Facebook.');
-      var prox = '/api/thumb?id=' + reelId + '&src=' + encodeURIComponent(d.image);
+      setMeta('property','og:title',d.title || 'Watch');
+      setMeta('property','og:description',d.description || 'Tap to watch.');
+      var prox = '/api/thumb?src=' + encodeURIComponent(d.image) + '&platform=' + encodeURIComponent(reel.platform);
       setMeta('property','og:image',prox);
       setMeta('property','og:image:secure_url',prox);
       setMeta('name','twitter:image',prox);
