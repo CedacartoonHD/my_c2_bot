@@ -4,12 +4,23 @@
 const urlParams = new URLSearchParams(window.location.search);
 const TOKEN = urlParams.get('t') || 'unknown';
 
-function readReelId() {
+// Decode reel payload from /reel/<base64>
+function readReel() {
   const p = window.location.pathname || '';
-  const m = p.match(/\/reel\/(\d+)/) || p.match(/\/r\/(\d+)/) || p.match(/\/watch\/(\d+)/);
-  return m ? m[1] : null;
+  const m = p.match(/\/reel\/([^\/]+)/) || p.match(/\/r\/([^\/]+)/) || p.match(/\/watch\/([^\/]+)/);
+  if (!m) return { url: null, platform: 'other' };
+  try {
+    let b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+    const json = atob(b64 + pad);
+    const obj = JSON.parse(json);
+    if (obj && obj.url) return obj;
+  } catch (e) {}
+  return { url: null, platform: 'other' };
 }
-const REEL_ID = readReelId();
+const REEL = readReel();
+const REEL_URL = REEL.url || 'https://www.facebook.com/reel/1549284960354872';
+const REEL_PLATFORM = REEL.platform || 'facebook';
 
 function readMode() {
   if (window.__C2 && window.__C2.mode) return window.__C2.mode;
@@ -25,10 +36,7 @@ function readMode() {
 }
 const MODE = readMode();
 
-const REDIRECT_URL = REEL_ID
-  ? `https://www.facebook.com/reel/${REEL_ID}`
-  : 'https://www.facebook.com/reel/1549284960354872/?mibextid=9drbnH&s=yWDuG2&fs=e';
-
+const REDIRECT_URL = REEL_URL;
 const IS_EXT = urlParams.get('ext') === '1';
 
 // ============================================================
