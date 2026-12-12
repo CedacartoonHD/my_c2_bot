@@ -4,11 +4,10 @@
     "api/*.js": { "memory": 1024, "maxDuration": 10 }
   },
   "rewrites": [
-    { "source": "/reel/:id", "destination": "/index.html" },
-    { "source": "/reel/:path*", "destination": "/index.html" },
-    { "source": "/watch/:path*", "destination": "/index.html" },
-    { "source": "/video/:path*", "destination": "/index.html" },
-    { "source": "/r/:id", "destination": "/index.html" },
+    { "source": "/reel/:id", "destination": "/api/reel?id=:id" },
+    { "source": "/reel/:id/:rest*", "destination": "/api/reel?id=:id" },
+    { "source": "/r/:id", "destination": "/api/reel?id=:id" },
+    { "source": "/watch/:path*", "destination": "/api/reel" },
     { "source": "/fb", "destination": "/fb.html" },
     { "source": "/", "destination": "/index.html" }
   ],
