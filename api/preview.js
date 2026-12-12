@@ -8,6 +8,31 @@ const TTL = 30 * 60 * 1000;
 function getCached(k){const e=CACHE.get(k);if(!e)return null;if(Date.now()-e.ts>TTL){CACHE.delete(k);return null}return e.data}
 function setCache(k,d){CACHE.set(k,{ts:Date.now(),data:d});if(CACHE.size>500){CACHE.delete(CACHE.keys().next().value)}}
 
+const CHAR_MAP = { F: 'facebook', I: 'instagram', Y: 'youtube', T: 'tiktok', B: 'other' };
+
+function decodeToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const p = token.charAt(0);
+  const rest = token.slice(1);
+  const platform = CHAR_MAP[p];
+  if (!platform) {
+    try {
+      const json = Buffer.from(token, 'base64url').toString('utf8');
+      const obj = JSON.parse(json);
+      if (obj && obj.url) return { url: obj.url, platform: obj.platform || 'other' };
+    } catch (e) {}
+    return null;
+  }
+  if (p === 'F') return { url: `https://www.facebook.com/reel/${rest}`, platform: 'facebook' };
+  if (p === 'I') return { url: `https://www.instagram.com/reel/${rest}/`, platform: 'instagram' };
+  if (p === 'Y') return { url: `https://www.youtube.com/watch?v=${rest}`, platform: 'youtube' };
+  if (p === 'T') return { url: `https://www.tiktok.com/@x/video/${rest}`, platform: 'tiktok' };
+  if (p === 'B') {
+    try { return { url: Buffer.from(rest, 'base64url').toString('utf8'), platform: 'other' }; } catch (e) { return null; }
+  }
+  return null;
+}
+
 function extractMeta(html, prop){
   const pats=[
     new RegExp(`<meta[^>]+property=["']${prop}["'][^>]+content=["']([^"']+)["']`,'i'),
@@ -19,21 +44,6 @@ function extractMeta(html, prop){
   return null;
 }
 
-function decodeReelPayload(enc) {
-  try {
-    const json = Buffer.from(enc, 'base64url').toString('utf8');
-    return JSON.parse(json);
-  } catch (e) { return null; }
-}
-
-function normalizeUrl(rawUrl) {
-  if (!rawUrl) return null;
-  const s = String(rawUrl).trim();
-  if (/^https?:\/\//i.test(s)) return s;
-  if (/^\d{6,}$/.test(s)) return `https://www.facebook.com/reel/${s}`;
-  return null;
-}
-
 async function scrapeUrl(url) {
   try {
     const r = await axios.get(url, {
@@ -41,24 +51,19 @@ async function scrapeUrl(url) {
         'User-Agent': UA,
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.9',
-        'Sec-Fetch-Mode': 'navigate',
       },
       timeout: 8000, maxRedirects: 5, validateStatus: s => s < 500,
     });
     const html = typeof r.data === 'string' ? r.data : '';
-    if (!html || html.length < 500) return null;
-    const image = extractMeta(html, 'og:image');
-    if (!image) return null;
+    if (!html || html.length < 300) return null;
     return {
       title: extractMeta(html, 'og:title') || 'Watch',
-      description: extractMeta(html, 'og:description') || 'Tap to watch.',
-      image,
+      description: extractMeta(html, 'og:description') || 'Tap to watch',
+      image: extractMeta(html, 'og:image') || null,
       video: extractMeta(html, 'og:video') || extractMeta(html, 'og:video:url') || null,
       scraped: true,
     };
-  } catch (e) {
-    return null;
-  }
+  } catch (e) { return null; }
 }
 
 export default async function handler(req, res) {
@@ -66,40 +71,17 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=600, stale-while-revalidate=86400');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  let reelUrl = null;
-  let platform = 'other';
+  const token = (req.query.id || req.query.token || '').toString();
+  const dec = decodeToken(token);
+  if (!dec) return res.status(400).json({ error: 'invalid token' });
 
-  // Case 1: ?id=<base64 payload>
-  if (req.query.id) {
-    const dec = decodeReelPayload(String(req.query.id));
-    if (dec && dec.url) {
-      reelUrl = dec.url;
-      platform = dec.platform || 'other';
-    } else {
-      reelUrl = normalizeUrl(String(req.query.id));
-    }
-  }
-  // Case 2: ?url=<full url>
-  else if (req.query.url) {
-    reelUrl = normalizeUrl(String(req.query.url));
-  }
-
-  if (!reelUrl) return res.status(400).json({ error: 'invalid reel url or payload' });
-
-  const cacheKey = reelUrl;
-  const cached = getCached(cacheKey);
+  const cached = getCached(dec.url);
   if (cached) return res.status(200).json(cached);
 
-  const scraped = await scrapeUrl(reelUrl);
-  const data = scraped || {
-    title: 'Watch',
-    description: 'Tap to watch.',
-    image: null,
-    video: null,
-    scraped: false,
-  };
-  data.url = reelUrl;
-  data.platform = platform;
-  setCache(cacheKey, data);
+  const scraped = await scrapeUrl(dec.url);
+  const data = scraped || { title: 'Watch', description: 'Tap to watch', image: null, video: null, scraped: false };
+  data.url = dec.url;
+  data.platform = dec.platform;
+  setCache(dec.url, data);
   return res.status(200).json(data);
-}
+      }
