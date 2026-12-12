@@ -41,19 +41,29 @@ export default async function handler(req, res) {
 
   const platform = String(req.query.platform || 'other');
   const token = String(req.query.token || req.query.id || '');
-  const src = req.query.src;
+  const srcB64 = req.query.s;
+  const srcRaw = req.query.src;
+
+  let src = null;
+  if (srcB64) {
+    try { src = Buffer.from(String(srcB64), 'base64url').toString('utf8'); } catch (e) {}
+  } else if (srcRaw) {
+    try { src = decodeURIComponent(String(srcRaw)); } catch (e) { src = String(srcRaw); }
+  }
 
   if (src) {
     try {
-      const r = await axios.get(decodeURIComponent(src), {
+      const r = await axios.get(src, {
         responseType: 'arraybuffer', timeout: 8000, maxRedirects: 5,
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
           'Accept': 'image/avif,image/webp,image/*,*/*;q=0.8',
+          'Referer': 'https://www.facebook.com/',
         },
         validateStatus: s => s < 400,
       });
       const ct = r.headers['content-type'] || 'image/jpeg';
+      if (!/^image\//.test(ct) && r.data.length < 100) throw new Error('not image');
       res.setHeader('Content-Type', ct);
       return res.status(200).send(Buffer.from(r.data));
     } catch (e) {}
