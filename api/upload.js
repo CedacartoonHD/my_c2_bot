@@ -1,9 +1,7 @@
 // language: JavaScript, file: api/upload.js
 import axios from 'axios';
 import FormData from 'form-data';
-
 export const config = { api: { bodyParser: false } };
-
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   if (req.method !== 'POST') return res.status(405).end();
@@ -19,7 +17,5 @@ export default async function handler(req, res) {
       headers: form.getHeaders(), maxBodyLength: Infinity
     });
     res.status(200).json({ status: 'ok' });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 }
