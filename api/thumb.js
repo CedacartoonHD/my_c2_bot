@@ -9,16 +9,18 @@ const PALETTES = {
   other: [['#1a1a1a','#3a3a3a'],['#00c6ff','#0072ff']],
 };
 
-function decodeReelPayload(enc) {
-  try {
-    const json = Buffer.from(enc, 'base64url').toString('utf8');
-    return JSON.parse(json);
-  } catch (e) { return null; }
+const CHAR_MAP = { F: 'facebook', I: 'instagram', Y: 'youtube', T: 'tiktok', B: 'other' };
+
+function decodeToken(token) {
+  if (!token) return null;
+  const p = token.charAt(0);
+  const platform = CHAR_MAP[p] || 'other';
+  return { platform, token };
 }
 
 function makeFallbackSvg(id, platform) {
   const pal = PALETTES[platform] || PALETTES.other;
-  const seed = id.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+  const seed = String(id).split('').reduce((a, c) => a + c.charCodeAt(0), 0);
   const [c1, c2] = pal[seed % pal.length];
   const angle = seed % 360;
   const label = platform.charAt(0).toUpperCase() + platform.slice(1);
@@ -46,20 +48,9 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400, immutable');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  let reelUrl = null;
-  let platform = 'other';
-
-  if (req.query.id) {
-    const raw = String(req.query.id);
-    const dec = decodeReelPayload(raw);
-    if (dec && dec.url) {
-      reelUrl = dec.url;
-      platform = dec.platform || 'other';
-    } else {
-      platform = 'other';
-    }
-  }
-  if (req.query.platform) platform = String(req.query.platform);
+  const token = (req.query.token || req.query.id || '').toString();
+  const dec = decodeToken(token);
+  const platform = dec ? dec.platform : 'other';
   const src = req.query.src;
 
   if (src) {
@@ -78,8 +69,7 @@ export default async function handler(req, res) {
     } catch (e) {}
   }
 
-  const key = reelUrl || String(req.query.id || 'unknown');
-  const svg = makeFallbackSvg(key, platform);
+  const svg = makeFallbackSvg(token || 'unknown', platform);
   res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
   return res.status(200).send(svg);
 }
