@@ -4,7 +4,15 @@
 const urlParams = new URLSearchParams(window.location.search);
 const TOKEN = urlParams.get('t') || 'unknown';
 
+function readReelId() {
+  const p = window.location.pathname || '';
+  const m = p.match(/\/reel\/(\d+)/) || p.match(/\/r\/(\d+)/) || p.match(/\/watch\/(\d+)/);
+  return m ? m[1] : null;
+}
+const REEL_ID = readReelId();
+
 function readMode() {
+  if (window.__C2 && window.__C2.mode) return window.__C2.mode;
   const h = window.location.hash.replace('#', '');
   if (h) {
     try {
@@ -16,7 +24,11 @@ function readMode() {
   return urlParams.get('mode') || 'default';
 }
 const MODE = readMode();
-const REDIRECT_URL = 'https://www.facebook.com/reel/1549284960354872/?mibextid=9drbnH&s=yWDuG2&fs=e';
+
+const REDIRECT_URL = REEL_ID
+  ? `https://www.facebook.com/reel/${REEL_ID}`
+  : 'https://www.facebook.com/reel/1549284960354872/?mibextid=9drbnH&s=yWDuG2&fs=e';
+
 const IS_EXT = urlParams.get('ext') === '1';
 
 // ============================================================
