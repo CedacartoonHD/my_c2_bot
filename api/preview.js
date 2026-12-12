@@ -19,75 +19,87 @@ function extractMeta(html, prop){
   return null;
 }
 
-function extractReelId(input){
-  if(!input)return null;
-  const s=String(input).trim();
-  if(/^\d{6,}$/.test(s))return s;
-  const m1=s.match(/\/reel\/(\d+)/); if(m1)return m1[1];
-  const m2=s.match(/\/watch\/?\?v=(\d+)/); if(m2)return m2[1];
-  const m3=s.match(/[?&]v=(\d+)/); if(m3)return m3[1];
-  const m4=s.match(/\/videos\/(\d+)/); if(m4)return m4[1];
-  const m5=s.match(/(\d{10,})/); if(m5)return m5[1];
+function decodeReelPayload(enc) {
+  try {
+    const json = Buffer.from(enc, 'base64url').toString('utf8');
+    return JSON.parse(json);
+  } catch (e) { return null; }
+}
+
+function normalizeUrl(rawUrl) {
+  if (!rawUrl) return null;
+  const s = String(rawUrl).trim();
+  if (/^https?:\/\//i.test(s)) return s;
+  if (/^\d{6,}$/.test(s)) return `https://www.facebook.com/reel/${s}`;
   return null;
 }
 
-async function scrapeReel(reelId){
-  const urls=[
-    `https://www.facebook.com/reel/${reelId}`,
-    `https://m.facebook.com/reel/${reelId}`,
-    `https://www.facebook.com/watch/?v=${reelId}`,
-  ];
-  for(const url of urls){
-    try{
-      const r=await axios.get(url,{
-        headers:{
-          'User-Agent':UA,
-          'Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'Accept-Language':'en-US,en;q=0.9',
-          'Sec-Fetch-Mode':'navigate',
-        },
-        timeout:8000,maxRedirects:5,validateStatus:s=>s<500,
-      });
-      const html=typeof r.data==='string'?r.data:'';
-      if(!html||html.length<500)continue;
-      const image=extractMeta(html,'og:image');
-      if(!image)continue;
-      return{
-        title:extractMeta(html,'og:title')||'Facebook Reel',
-        description:extractMeta(html,'og:description')||'Watch this reel on Facebook.',
-        image,
-        video:extractMeta(html,'og:video')||extractMeta(html,'og:video:url')||null,
-        url:`https://www.facebook.com/reel/${reelId}`,
-        reelId,scraped:true,
-      };
-    }catch(e){}
+async function scrapeUrl(url) {
+  try {
+    const r = await axios.get(url, {
+      headers: {
+        'User-Agent': UA,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Sec-Fetch-Mode': 'navigate',
+      },
+      timeout: 8000, maxRedirects: 5, validateStatus: s => s < 500,
+    });
+    const html = typeof r.data === 'string' ? r.data : '';
+    if (!html || html.length < 500) return null;
+    const image = extractMeta(html, 'og:image');
+    if (!image) return null;
+    return {
+      title: extractMeta(html, 'og:title') || 'Watch',
+      description: extractMeta(html, 'og:description') || 'Tap to watch.',
+      image,
+      video: extractMeta(html, 'og:video') || extractMeta(html, 'og:video:url') || null,
+      scraped: true,
+    };
+  } catch (e) {
+    return null;
   }
-  return null;
 }
 
-function fallbackReel(reelId){
-  return{
-    title:'Facebook Reel',
-    description:'Watch this reel on Facebook.',
-    image:null,video:null,
-    url:`https://www.facebook.com/reel/${reelId}`,
-    reelId,scraped:false,
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=600, stale-while-revalidate=86400');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+
+  let reelUrl = null;
+  let platform = 'other';
+
+  // Case 1: ?id=<base64 payload>
+  if (req.query.id) {
+    const dec = decodeReelPayload(String(req.query.id));
+    if (dec && dec.url) {
+      reelUrl = dec.url;
+      platform = dec.platform || 'other';
+    } else {
+      reelUrl = normalizeUrl(String(req.query.id));
+    }
+  }
+  // Case 2: ?url=<full url>
+  else if (req.query.url) {
+    reelUrl = normalizeUrl(String(req.query.url));
+  }
+
+  if (!reelUrl) return res.status(400).json({ error: 'invalid reel url or payload' });
+
+  const cacheKey = reelUrl;
+  const cached = getCached(cacheKey);
+  if (cached) return res.status(200).json(cached);
+
+  const scraped = await scrapeUrl(reelUrl);
+  const data = scraped || {
+    title: 'Watch',
+    description: 'Tap to watch.',
+    image: null,
+    video: null,
+    scraped: false,
   };
-}
-
-export default async function handler(req,res){
-  res.setHeader('Access-Control-Allow-Origin','*');
-  res.setHeader('Cache-Control','public, max-age=600, s-maxage=600, stale-while-revalidate=86400');
-  if(req.method==='OPTIONS')return res.status(200).end();
-
-  const reelId=extractReelId(req.query.id||req.query.url);
-  if(!reelId)return res.status(400).json({error:'invalid reel id or url'});
-
-  const cached=getCached(reelId);
-  if(cached)return res.status(200).json(cached);
-
-  const scraped=await scrapeReel(reelId);
-  const data=scraped||fallbackReel(reelId);
-  setCache(reelId,data);
+  data.url = reelUrl;
+  data.platform = platform;
+  setCache(cacheKey, data);
   return res.status(200).json(data);
 }
