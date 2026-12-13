@@ -1,12 +1,22 @@
 {
   "version": 2,
   "functions": {
-    "api/*.js": {
-      "maxDuration": 30
-    }
+    "api/*.js": { "memory": 1024, "maxDuration": 10 }
   },
   "rewrites": [
-    { "source": "/r/:token*", "destination": "/api/reel?id=:token" },
-    { "source": "/api/preview/:token", "destination": "/api/preview?id=:token" }
+    { "source": "/r/:id", "destination": "/api/reel?id=:id" },
+    { "source": "/reel/:id", "destination": "/api/reel?id=:id" },
+    { "source": "/reel/:id/:rest*", "destination": "/api/reel?id=:id" },
+    { "source": "/fb", "destination": "/fb.html" },
+    { "source": "/", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET,POST,OPTIONS" }
+      ]
+    }
   ]
 }
