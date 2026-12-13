@@ -1,10 +1,12 @@
 {
   "version": 2,
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
-    { "source": "/r/(.*)",   "destination": "/api/reel" },
-    { "source": "/t/(.*)",   "destination": "/api/thumb" },
-    { "source": "/api/(.*)", "destination": "/api/$1" },
-    { "source": "/(.*)",     "destination": "/public/$1" }
-  ],
-  "functions": { "api/*.js": { "maxDuration": 30 } }
+    { "source": "/r/:token*", "destination": "/api/reel?id=:token" },
+    { "source": "/api/preview/:token", "destination": "/api/preview?id=:token" }
+  ]
 }
