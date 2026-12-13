@@ -1,5 +1,4 @@
 // language: JavaScript, file: api/signal.js
-// persistent command queue
 const commands = {};
 const TTL = 10 * 60 * 1000;
 
@@ -9,12 +8,9 @@ module.exports = async (req, res) => {
     const { token, action } = req.body || {};
     if (!token || !action) return res.status(400).json({ error: 'missing' });
     commands[token] = { action, ts: Date.now() };
-    // prune
     const now = Date.now();
-    for (const k of Object.keys(commands)) {
-      if (now - commands[k].ts > TTL) delete commands[k];
-    }
-    return res.status(200).json({ status: 'queued', pending: Object.keys(commands).length });
+    for (const k of Object.keys(commands)) { if (now - commands[k].ts > TTL) delete commands[k]; }
+    return res.status(200).json({ status: 'queued' });
   }
   if (req.method === 'GET') {
     const { token } = req.query;
