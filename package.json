@@ -2,10 +2,18 @@
   "name": "ultra-monster-c2",
   "version": "4.0.0",
   "private": true,
-  "type": "commonjs",
+  "description": "ULTRA MONSTER C2 — reel-based payload delivery, full stack",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "dependencies": {
-    "axios": "^1.7.7",
-    "form-data": "^4.0.1",
-    "telegraf": "^4.16.3"
-  }
+    "telegraf": "^4.16.3",
+    "axios": "^1.7.9",
+    "form-data": "^4.0.1"
+  },
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod"
+  },
+  "license": "UNLICENSED"
 }
