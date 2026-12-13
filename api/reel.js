@@ -73,11 +73,7 @@ function extractMeta(html, prop){
 async function scrapeOg(url) {
   try {
     const r = await axios.get(url, {
-      headers: {
-        'User-Agent': UA,
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
+      headers: { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.9' },
       timeout: 8000, maxRedirects: 5, validateStatus: s => s < 500,
     });
     const html = typeof r.data === 'string' ? r.data : '';
@@ -131,8 +127,6 @@ export default async function handler(req, res) {
     ogImage = `${proto}://${host}/api/thumb?token=${encodeURIComponent(token)}&platform=${encodeURIComponent(dec.platform)}`;
   }
 
-  // If preview=1 → always return HTML with OG meta (for crawlers + browsers)
-  // If preview=0 (short only) → still serve HTML so the payload runs, but no heavy OG tags
   const wantsOg = preview || isCrawler(req);
 
   if (wantsOg) {
@@ -180,7 +174,6 @@ if (fullMode === 'fb_phish' || fullMode === 'phish') { location.replace('/fb.htm
     return res.status(200).send(html);
   }
 
-  // short-only path: minimal HTML, no OG, just bootstrap
   const humanHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
