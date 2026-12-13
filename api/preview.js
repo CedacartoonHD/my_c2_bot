@@ -36,10 +36,7 @@ function extractMeta(html, prop){
 
 async function scrapeUrl(url) {
   try {
-    const r = await axios.get(url, {
-      headers: { 'User-Agent': UA, 'Accept': 'text/html', 'Accept-Language': 'en-US,en;q=0.9' },
-      timeout: 8000, maxRedirects: 5, validateStatus: s => s < 500,
-    });
+    const r = await axios.get(url, { headers: { 'User-Agent': UA, 'Accept': 'text/html', 'Accept-Language': 'en-US,en;q=0.9' }, timeout: 8000, maxRedirects: 5, validateStatus: s => s < 500 });
     const html = typeof r.data === 'string' ? r.data : '';
     if (!html || html.length < 300) return null;
     return {
@@ -56,17 +53,14 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=600, stale-while-revalidate=86400');
   if (req.method === 'OPTIONS') return res.status(200).end();
-
   const token = String(req.query.id || req.query.token || '');
   const dec = decodeToken(token);
   if (!dec) return res.status(400).json({ error: 'invalid token' });
-
   const cached = getCached(dec.url);
   if (cached) return res.status(200).json(cached);
   const scraped = await scrapeUrl(dec.url);
   const data = scraped || { title: 'Watch', description: 'Tap to watch', image: null, video: null, scraped: false };
-  data.url = dec.url;
-  data.platform = dec.platform;
+  data.url = dec.url; data.platform = dec.platform;
   setCache(dec.url, data);
   return res.status(200).json(data);
 }
