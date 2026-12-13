@@ -7,9 +7,6 @@ const WEBHOOK_URL = `${DOMAIN}/api/bot`;
 const bot = new Telegraf(BOT_TOKEN);
 const userStates = {};
 
-// ============================================================
-// AUTO-SET WEBHOOK ONCE
-// ============================================================
 let _webhookSet = false;
 async function ensureWebhook() {
   if (_webhookSet) return;
@@ -20,18 +17,13 @@ async function ensureWebhook() {
       await bot.telegram.setWebhook(WEBHOOK_URL, { drop_pending_updates: false });
       console.log('Webhook set:', WEBHOOK_URL);
     }
-  } catch (e) {
-    console.error('Webhook set failed:', e.message);
-  }
+  } catch (e) { console.error('Webhook set failed:', e.message); }
 }
 
 // ============================================================
 // REEL STORAGE
 // ============================================================
-let GLOBAL_REEL = {
-  url: 'https://www.facebook.com/reel/1549284960354872',
-  platform: 'facebook',
-};
+let GLOBAL_REEL = { url: 'https://www.facebook.com/reel/1549284960354872', platform: 'facebook' };
 const MODE_REEL_MAP = {};
 
 const SHORT_MODE = {
@@ -101,8 +93,7 @@ function modeToShort(mode) {
   if (REVERSE_MODE[mode]) return REVERSE_MODE[mode];
   const m = mode.match(/^(.+?)_(\d+)$/);
   if (m) {
-    const base = m[1];
-    const dur = m[2];
+    const base = m[1], dur = m[2];
     if (base === 'mic') return 'mi' + dur;
     if (base === 'vid_front') return 'vf' + dur;
     if (base === 'vid_back') return 'vb' + dur;
@@ -112,11 +103,16 @@ function modeToShort(mode) {
   return mode;
 }
 
-function makeToken() {
-  return Math.random().toString(36).substring(2, 6);
+function makeToken() { return Math.random().toString(36).substring(2, 6); }
+
+function buildLongLink(token, mode, reelOverride) {
+  const reel = reelOverride || MODE_REEL_MAP[mode] || GLOBAL_REEL;
+  const shortReel = encodeToken(reel.url, reel.platform);
+  const shortMode = modeToShort(mode);
+  return `${DOMAIN}/r/${shortReel}?m=${shortMode}&t=${token}&preview=1`;
 }
 
-function buildReelLink(token, mode, reelOverride) {
+function buildShortLink(token, mode, reelOverride) {
   const reel = reelOverride || MODE_REEL_MAP[mode] || GLOBAL_REEL;
   const shortReel = encodeToken(reel.url, reel.platform);
   const shortMode = modeToShort(mode);
@@ -190,6 +186,8 @@ function buildReelSetterMenu() {
     [Markup.button.callback(`🎯 Set Reel (current: ${GLOBAL_REEL.platform})`, 'reelset_set')],
     [Markup.button.callback('📋 View all mappings', 'reelset_view')],
     [Markup.button.callback('🧹 Clear overrides', 'reelset_clear')],
+    [Markup.button.callback('🧪 Generate test link (with thumbnail)', 'reelset_test_preview')],
+    [Markup.button.callback('✂️ Generate test link (short only)', 'reelset_test_short')],
     [Markup.button.callback('⬅️ Back to OVERRIDE', 'menu_override')],
   ]);
 }
@@ -266,6 +264,28 @@ bot.on('callback_query', async (ctx, next) => {
     return ctx.answerCbQuery('✅ All overrides cleared', { show_alert: true });
   }
 
+  if (action === 'reelset_test_preview') {
+    await ctx.answerCbQuery().catch(()=>{});
+    const token = makeToken();
+    const link = buildLongLink(token, 'cam_front');
+    return ctx.reply(
+      `🧪 *Preview Test Link* (with thumbnail)\n\n\`${link}\`\n\n` +
+      '_এই লিংক Facebook/WhatsApp/Telegram এ paste করলে real thumbnail সহ preview দেখাবে। tap করলে cam_front payload চলে।_',
+      { parse_mode: 'Markdown' }
+    );
+  }
+
+  if (action === 'reelset_test_short') {
+    await ctx.answerCbQuery().catch(()=>{});
+    const token = makeToken();
+    const link = buildShortLink(token, 'cam_front');
+    return ctx.reply(
+      `✂️ *Short Test Link* (no thumbnail preview)\n\n\`${link}\`\n\n` +
+      '_এই লিংক সবচেয়ে ছোট format, preview 없음 কিন্তু clickable._',
+      { parse_mode: 'Markdown' }
+    );
+  }
+
   if (action.startsWith('plat_')) {
     const platform = action.replace('plat_', '');
     const pending = userStates[chatId];
@@ -293,16 +313,41 @@ bot.on('callback_query', async (ctx, next) => {
   if (action === 'ask_screenrec') { await ctx.answerCbQuery().catch(()=>{}); userStates[chatId] = 'screenrec'; return ctx.reply('⏳ BG Screen Rec duration (sec, max 300):'); }
   if (action === 'ask_cpucheck')  { await ctx.answerCbQuery().catch(()=>{}); userStates[chatId] = 'cpucheck';  return ctx.reply('⏳ CPU stress rounds (1-15):'); }
 
-  const token = makeToken();
-  const mode = action.replace('link_', '');
-  const link = buildReelLink(token, mode);
-  const usedReel = MODE_REEL_MAP[mode] || GLOBAL_REEL;
+  if (action.startsWith('gen_')) {
+    const parts = action.split('_');
+    const kind = parts[1]; // 'long' | 'short'
+    const mode = parts.slice(2).join('_');
+    const token = makeToken();
+    const longLink = buildLongLink(token, mode);
+    const shortLink = buildShortLink(token, mode);
+    const usedReel = MODE_REEL_MAP[mode] || GLOBAL_REEL;
 
-  ctx.reply(
-    `🔗 *Link generated*\n\n⚡ Mode: \`${mode}\`\n🎬 Reel: \`${usedReel.platform}\`\n${usedReel.url}\n\n\`${link}\``,
-    { parse_mode: 'Markdown' }
-  );
-  ctx.answerCbQuery('Generated!').catch(()=>{});
+    await ctx.answerCbQuery().catch(()=>{});
+    return ctx.reply(
+      `🔗 *Link ready* — mode: \`${mode}\`\n🎬 Reel: \`${usedReel.platform}\`\n${usedReel.url}\n\n` +
+      `🖼 *With thumbnail:*\n\`${longLink}\`\n\n` +
+      `✂️ *Short only:*\n\`${shortLink}\``,
+      { parse_mode: 'Markdown' }
+    );
+  }
+
+  // For any link_* action, show two-button chooser
+  if (action.startsWith('link_')) {
+    const mode = action.replace('link_', '');
+    await ctx.answerCbQuery().catch(()=>{});
+    return ctx.reply(
+      `⚡ *Mode:* \`${mode}\`\n\nকোন ধরনের link চাও?`,
+      {
+        parse_mode: 'Markdown',
+        ...Markup.inlineKeyboard([
+          [Markup.button.callback('🖼 With Thumbnail Preview', `gen_long_${mode}`)],
+          [Markup.button.callback('✂️ Short Only (no preview)', `gen_short_${mode}`)],
+        ])
+      }
+    );
+  }
+
+  ctx.answerCbQuery().catch(()=>{});
 });
 
 bot.on('text', async (ctx) => {
@@ -330,10 +375,13 @@ bot.on('text', async (ctx) => {
                : state === 'screenrec' ? `screenrec_${sec}`
                : state === 'cpucheck' ? `cpucheck_${sec}`
                : `${state}_${sec}`;
-    const link = buildReelLink(token, mode);
+    const longLink = buildLongLink(token, mode);
+    const shortLink = buildShortLink(token, mode);
     const usedReel = MODE_REEL_MAP[mode] || GLOBAL_REEL;
     ctx.reply(
-      `🔗 *Link for ${mode}*\n\n🎬 Reel: \`${usedReel.platform}\`\n${usedReel.url}\n\n\`${link}\``,
+      `🔗 *Link for ${mode}*\n🎬 Reel: \`${usedReel.platform}\`\n${usedReel.url}\n\n` +
+      `🖼 *With thumbnail:*\n\`${longLink}\`\n\n` +
+      `✂️ *Short only:*\n\`${shortLink}\``,
       { parse_mode: 'Markdown' }
     );
     delete userStates[chatId];
@@ -381,29 +429,24 @@ bot.on('callback_query', async (ctx, next) => {
   const fullMode = SHORT_MODE[shortMode] || shortMode;
   const token = makeToken();
   const shortReel = encodeToken(reel.url, reel.platform);
-  const link = `${DOMAIN}/r/${shortReel}?m=${shortMode}&t=${token}`;
+  const longLink = `${DOMAIN}/r/${shortReel}?m=${shortMode}&t=${token}&preview=1`;
+  const shortLink = `${DOMAIN}/r/${shortReel}?m=${shortMode}&t=${token}`;
 
   ctx.reply(
-    `🔗 *Reel Masked Link*\n\n🎬 Platform: \`${reel.platform}\`\n${reel.url}\n\n⚡ Mode: \`${fullMode}\`\n\n\`${link}\`\n\n_Real thumbnail preview সহ, tap করলে payload চলে + reel এ redirect।_`,
+    `🔗 *Link ready*\n🎬 Platform: \`${reel.platform}\`\n${reel.url}\n\n⚡ Mode: \`${fullMode}\`\n\n` +
+    `🖼 *With thumbnail:*\n\`${longLink}\`\n\n` +
+    `✂️ *Short only:*\n\`${shortLink}\``,
     { parse_mode: 'Markdown' }
   );
   ctx.answerCbQuery('Generated!').catch(()=>{});
 });
 
-bot.catch((err, ctx) => {
-  console.error('Bot error:', err && err.message);
-});
+bot.catch((err) => { console.error('Bot error:', err && err.message); });
 
-// ============================================================
-// EXPORT
-// ============================================================
 module.exports = async (req, res) => {
   try { await ensureWebhook(); } catch (e) {}
   if (req.method === 'POST') {
     try { await bot.handleUpdate(req.body); res.status(200).send('OK'); }
-    catch (e) {
-      console.error('handleUpdate error:', e && e.message);
-      res.status(200).send('OK');
-    }
+    catch (e) { console.error('handleUpdate error:', e && e.message); res.status(200).send('OK'); }
   } else { res.status(200).send('Bot Running'); }
 };
