@@ -1,7 +1,8 @@
 {
   "name": "ultra-monster-c2",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "private": true,
+  "type": "commonjs",
   "description": "Ultra Monster C2 — asset-driven link engine",
   "dependencies": {
     "axios": "^1.7.7",
