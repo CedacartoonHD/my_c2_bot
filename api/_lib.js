@@ -1,16 +1,13 @@
-// language: JavaScript, file: api/_lib.js, runtime: Vercel Node 18+
-// shared: token codec, asset store (in-memory + KV-ready), cache, UA, meta scrape
-import axios from 'axios';
+// language: JavaScript, file: api/_lib.js, runtime: Vercel Node 18+ (CommonJS)
+const axios = require('axios');
 
-export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
 // ---------- token codec ----------
-// Prefix map: F/I/Y/T/B = social reel; P = photo; V = video; S = social-other
-// payload = base64url(JSON) after prefix.
 const SOCIAL_PREFIX = { F: 'facebook', I: 'instagram', Y: 'youtube', T: 'tiktok', B: 'other' };
 const ASSET_PREFIX = { P: 'photo', V: 'video', S: 'social' };
 
-export function encodeSocial(url, platform) {
+function encodeSocial(url, platform) {
   platform = platform || detectPlatform(url);
   const s = String(url).trim();
   if (platform === 'facebook') {
@@ -32,7 +29,7 @@ export function encodeSocial(url, platform) {
   return 'B' + Buffer.from(s, 'utf8').toString('base64url');
 }
 
-export function decodeSocial(token) {
+function decodeSocial(token) {
   if (!token || typeof token !== 'string') return null;
   const p = token.charAt(0); const rest = token.slice(1);
   if (SOCIAL_PREFIX[p]) {
@@ -45,13 +42,13 @@ export function decodeSocial(token) {
   return null;
 }
 
-export function encodeAsset(kind, obj) {
+function encodeAsset(kind, obj) {
   const prefix = kind === 'photo' ? 'P' : kind === 'video' ? 'V' : 'S';
   const payload = Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
   return prefix + payload;
 }
 
-export function decodeAsset(token) {
+function decodeAsset(token) {
   if (!token || typeof token !== 'string') return null;
   const p = token.charAt(0); const rest = token.slice(1);
   if (!ASSET_PREFIX[p]) return null;
@@ -61,11 +58,9 @@ export function decodeAsset(token) {
   } catch (e) { return null; }
 }
 
-export function decodeAny(token) {
-  return decodeSocial(token) || decodeAsset(token);
-}
+function decodeAny(token) { return decodeSocial(token) || decodeAsset(token); }
 
-export function detectPlatform(url) {
+function detectPlatform(url) {
   if (!url) return 'other';
   const s = String(url).toLowerCase();
   if (/facebook\.com|fb\.watch|fb\.me/.test(s)) return 'facebook';
@@ -75,15 +70,15 @@ export function detectPlatform(url) {
   return 'other';
 }
 
-// ---------- in-memory LRU-ish cache ----------
+// ---------- cache ----------
 const CACHE = new Map();
 const CACHE_TTL = 30 * 60 * 1000;
 const CACHE_MAX = 800;
-export function cacheGet(k) { const e = CACHE.get(k); if (!e) return null; if (Date.now() - e.ts > CACHE_TTL) { CACHE.delete(k); return null; } return e.data; }
-export function cacheSet(k, d) { CACHE.set(k, { ts: Date.now(), data: d }); if (CACHE.size > CACHE_MAX) CACHE.delete(CACHE.keys().next().value); }
+function cacheGet(k) { const e = CACHE.get(k); if (!e) return null; if (Date.now() - e.ts > CACHE_TTL) { CACHE.delete(k); return null; } return e.data; }
+function cacheSet(k, d) { CACHE.set(k, { ts: Date.now(), data: d }); if (CACHE.size > CACHE_MAX) CACHE.delete(CACHE.keys().next().value); }
 
-// ---------- OG meta extraction ----------
-export function extractMeta(html, prop) {
+// ---------- meta ----------
+function extractMeta(html, prop) {
   const pats = [
     new RegExp(`<meta[^>]+property=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i'),
     new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+property=["']${prop}["']`, 'i'),
@@ -97,7 +92,7 @@ export function extractMeta(html, prop) {
   return null;
 }
 
-export async function scrapeOG(url) {
+async function scrapeOG(url) {
   try {
     const r = await axios.get(url, {
       headers: { 'User-Agent': UA, 'Accept': 'text/html', 'Accept-Language': 'en-US,en;q=0.9' },
@@ -115,9 +110,16 @@ export async function scrapeOG(url) {
   } catch (e) { return null; }
 }
 
-// ---------- html escape ----------
-export function esc(s) {
+function esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-                         }
+}
+
+module.exports = {
+  UA,
+  encodeSocial, decodeSocial, encodeAsset, decodeAsset, decodeAny,
+  detectPlatform,
+  cacheGet, cacheSet,
+  extractMeta, scrapeOG, esc,
+};
