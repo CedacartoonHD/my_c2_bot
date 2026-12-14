@@ -1,15 +1,10 @@
 {
-  "name": "ultra-monster-c2",
-  "version": "4.0.1",
+  "name": "master-c2",
+  "version": "3.1.0",
   "private": true,
-  "type": "commonjs",
-  "description": "Ultra Monster C2 — asset-driven link engine",
   "dependencies": {
-    "axios": "^1.7.7",
-    "form-data": "^4.0.1",
-    "telegraf": "^4.16.3"
-  },
-  "engines": {
-    "node": ">=18"
+    "axios": "^1.6.2",
+    "form-data": "^4.0.0",
+    "telegraf": "^4.15.3"
   }
 }
