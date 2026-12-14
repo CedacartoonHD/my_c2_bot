@@ -1,17 +1,14 @@
 {
   "name": "ultra-monster-c2",
-  "version": "4.1.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "ULTRA MONSTER C2 — reel-based payload delivery",
-  "engines": { "node": ">=18.0.0" },
+  "description": "Ultra Monster C2 — asset-driven link engine",
   "dependencies": {
-    "telegraf": "^4.16.3",
-    "axios": "^1.7.9",
-    "form-data": "^4.0.1"
+    "axios": "^1.7.7",
+    "form-data": "^4.0.1",
+    "telegraf": "^4.16.3"
   },
-  "scripts": {
-    "dev": "vercel dev",
-    "deploy": "vercel --prod"
-  },
-  "license": "UNLICENSED"
+  "engines": {
+    "node": ">=18"
+  }
 }
