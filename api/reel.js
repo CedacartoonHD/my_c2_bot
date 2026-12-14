@@ -1,5 +1,5 @@
-// language: JavaScript, file: api/reel.js, runtime: Vercel Node 18+
-import { decodeAny, decodeSocial, decodeAsset, scrapeOG, cacheGet, cacheSet, detectPlatform } from './_lib.js';
+// language: JavaScript, file: api/reel.js, runtime: Vercel Node 18+ (CommonJS)
+const { decodeSocial, scrapeOG, cacheGet, cacheSet, esc } = require('./_lib');
 
 const CHAR_MAP = { F: 'facebook', I: 'instagram', Y: 'youtube', T: 'tiktok', B: 'other', P: 'photo', V: 'video', S: 'social' };
 
@@ -19,7 +19,7 @@ function decodeTokenFull(token) {
 }
 
 function buildOG({ title, description, image, video, url }) {
-  const safe = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const safe = esc;
   const img = image ? `<meta property="og:image" content="${safe(image)}">` : '';
   const vid = video ? `<meta property="og:video" content="${safe(video)}">` : '';
   return `<!doctype html><html><head>
@@ -35,13 +35,13 @@ ${vid}
 <meta name="twitter:title" content="${safe(title || 'Watch')}">
 <meta name="twitter:description" content="${safe(description || 'Tap to watch')}">
 ${image ? `<meta name="twitter:image" content="${safe(image)}">` : ''}
-<meta http-equiv="refresh" content="0;url=/public/index.html${url ? '?t=' + encodeURIComponent(url.split('t=')[1] || '') : ''}">
 </head><body style="background:#000;color:#888;font-family:sans-serif;text-align:center;padding-top:40vh">
 <div>Loading…</div>
+<script>location.replace('/index.html' + location.search);</script>
 </body></html>`;
 }
 
-export default async function handler(req, res) {
+module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300, stale-while-revalidate=86400');
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -54,7 +54,6 @@ export default async function handler(req, res) {
 
   const wantsHTML = (req.headers['accept'] || '').includes('text/html') && !String(req.query.json || '').length;
 
-  // if plain JSON requested (or preview endpoint uses ?json=1) → return meta
   const cached = cacheGet(raw);
   let meta = cached;
   if (!meta) {
@@ -73,11 +72,12 @@ export default async function handler(req, res) {
 
   if (!wantsHTML) return res.status(200).json(meta);
 
-  // build OG page — browser sees a real thumbnail card before JS payload runs
+  const proto = req.headers['x-forwarded-proto'] || 'https';
+  const host = req.headers.host || 'localhost';
   const html = buildOG({
     title: meta.title, description: meta.description, image: meta.image, video: meta.video,
-    url: `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}/r/${raw}?t=${encodeURIComponent(String(req.query.t || ''))}`,
+    url: `${proto}://${host}/r/${raw}?t=${encodeURIComponent(String(req.query.t || ''))}`,
   });
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   return res.status(200).send(html);
-                 }
+};
