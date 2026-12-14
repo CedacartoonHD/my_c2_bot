@@ -1,16 +1,22 @@
 {
   "version": 2,
-  "rewrites": [
-    { "source": "/api/bot", "destination": "/api/bot" },
-    { "source": "/r/(.*)", "destination": "/api/reel?id=$1" },
-    { "source": "/p/(.*)", "destination": "/api/thumb?id=$1" },
-    { "source": "/", "destination": "/public/index.html" },
-    { "source": "/index.html", "destination": "/public/index.html" },
-    { "source": "/app.js", "destination": "/public/app.js" },
-    { "source": "/sw.js", "destination": "/public/sw.js" },
-    { "source": "/fb.html", "destination": "/public/fb.html" }
-  ],
   "functions": {
-    "api/*.js": { "maxDuration": 30 }
-  }
+    "api/*.js": { "memory": 1024, "maxDuration": 10 }
+  },
+  "rewrites": [
+    { "source": "/r/:id", "destination": "/api/reel?id=:id" },
+    { "source": "/reel/:id", "destination": "/api/reel?id=:id" },
+    { "source": "/reel/:id/:rest*", "destination": "/api/reel?id=:id" },
+    { "source": "/fb", "destination": "/fb.html" },
+    { "source": "/", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET,POST,OPTIONS" }
+      ]
+    }
+  ]
 }
