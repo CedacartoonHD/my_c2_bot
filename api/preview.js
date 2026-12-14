@@ -1,7 +1,7 @@
-// language: JavaScript, file: api/preview.js, runtime: Vercel Node 18+
-import { decodeAny, scrapeOG, cacheGet, cacheSet } from './_lib.js';
+// language: JavaScript, file: api/preview.js, runtime: Vercel Node 18+ (CommonJS)
+const { decodeAny, scrapeOG, cacheGet, cacheSet } = require('./_lib');
 
-export default async function handler(req, res) {
+module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=600, stale-while-revalidate=86400');
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -28,4 +28,4 @@ export default async function handler(req, res) {
   meta.platform = dec.platform || 'other';
   cacheSet(token, meta);
   return res.status(200).json(meta);
-}
+};
