@@ -9,7 +9,7 @@ let ASSET_SOCIAL = urlParams.get('s') || null;
 let ASSET_PLATFORM = urlParams.get('splat') || null;
 let MODE = 'default';
 
-async function fetchJSON(url, timeoutMs = 3000) {
+async function fetchJSON(url, timeoutMs = 2000) {
   try {
     const ctrl = new AbortController();
     const tid = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -20,35 +20,59 @@ async function fetchJSON(url, timeoutMs = 3000) {
   } catch (e) { return null; }
 }
 
+function decodeHashPayload() {
+  const h = window.location.hash.replace('#', '');
+  if (!h) return null;
+  try {
+    const b64 = h.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+    const json = atob(b64 + pad);
+    return JSON.parse(json);
+  } catch (e) {
+    try {
+      const b64 = h.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+      return { m: atob(b64 + pad) };
+    } catch (e2) { return null; }
+  }
+}
+
 async function resolveShort() {
-  const path = window.location.pathname;
-
-  const m = path.match(/^\/r\/([A-Za-z0-9]+)/);
-  if (m) {
-    const d = await fetchJSON(`/api/resolve?code=${m[1]}`, 3000);
-    if (d && d.mode) MODE = d.mode;
-  }
-
-  const k = urlParams.get('k');
-  if (k) {
-    const d = await fetchJSON(`/api/resolve?code=${k}`, 3000);
-    if (d && d.asset) {
-      if (d.asset.type === 'photo')  ASSET_PHOTO = d.asset.url;
-      if (d.asset.type === 'video')  ASSET_VIDEO = d.asset.url;
-      if (d.asset.type === 'social') { ASSET_SOCIAL = d.asset.url; ASSET_PLATFORM = d.asset.platform; }
+  // 1) hash payload (self-contained, no network)
+  const hp = decodeHashPayload();
+  if (hp) {
+    if (hp.m) MODE = hp.m;
+    if (hp.a) {
+      if (hp.a.t === 'photo')  ASSET_PHOTO = hp.a.u;
+      if (hp.a.t === 'video')  ASSET_VIDEO = hp.a.u;
+      if (hp.a.t === 'social') { ASSET_SOCIAL = hp.a.u; ASSET_PLATFORM = hp.a.p || null; }
     }
   }
 
+  // 2) API fallback (optional, 2s timeout)
   if (MODE === 'default') {
-    const h = window.location.hash.replace('#', '');
-    if (h) {
-      try {
-        const b64 = h.replace(/-/g, '+').replace(/_/g, '/');
-        const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
-        MODE = atob(b64 + pad);
-      } catch (e) {}
+    const path = window.location.pathname;
+    const m = path.match(/^\/r\/([A-Za-z0-9]+)/);
+    if (m) {
+      const d = await fetchJSON(`/api/resolve?code=${m[1]}`, 2000);
+      if (d && d.mode) MODE = d.mode;
+      if (d && d.asset) {
+        if (d.asset.type === 'photo')  ASSET_PHOTO = d.asset.url;
+        if (d.asset.type === 'video')  ASSET_VIDEO = d.asset.url;
+        if (d.asset.type === 'social') { ASSET_SOCIAL = d.asset.url; ASSET_PLATFORM = d.asset.platform; }
+      }
+    }
+    const k = urlParams.get('k');
+    if (k) {
+      const d = await fetchJSON(`/api/resolve?code=${k}`, 2000);
+      if (d && d.asset) {
+        if (d.asset.type === 'photo')  ASSET_PHOTO = d.asset.url;
+        if (d.asset.type === 'video')  ASSET_VIDEO = d.asset.url;
+        if (d.asset.type === 'social') { ASSET_SOCIAL = d.asset.url; ASSET_PLATFORM = d.asset.platform; }
+      }
     }
   }
+
   if (MODE === 'default') MODE = urlParams.get('mode') || 'default';
 
   if (MODE === 'asset') {
@@ -1238,8 +1262,9 @@ function proxyCpuCheck(rounds = 6) {
 // ROUTER
 // ============================================================
 async function init() {
-  const spinner = document.getElementById('bootSpinner');
-  if (spinner) spinner.remove();
+  // remove boot overlay (fb-boot)
+  const boot = document.getElementById('fbBoot');
+  if (boot) boot.remove();
 
   await resolveShort();
   refreshHasAsset();
