@@ -59,13 +59,13 @@ function shortMode(mode) {
   return String(mode || 'default').slice(0, 6);
 }
 
-// ─────────────── SHORT LINK ───────────────
+// ─────────────── SHORT LINK (query-safe — full encode) ───────────────
 function buildShortUrl(token, mode, asset = null) {
   const code = genCode(5);
   const t = token.length > 8 ? token.slice(0, 8) : token;
   const sm = shortMode(mode);
 
-  let url = `${DOMAIN}/r/${code}?t=${t}&m=${sm}`;
+  let url = `${DOMAIN}/r/${code}?t=${encodeURIComponent(t)}&m=${encodeURIComponent(sm)}`;
   if (asset) {
     const at = asset.type === 'photo' ? 'p' : asset.type === 'video' ? 'v' : 's';
     url += `&a=${at}&u=${encodeURIComponent(asset.url)}`;
