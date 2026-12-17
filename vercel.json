@@ -1,22 +1,18 @@
 {
   "version": 2,
   "functions": {
-    "api/*.js": { "memory": 1024, "maxDuration": 10 }
+    "api/*.js": {
+      "memory": 1024,
+      "maxDuration": 30
+    }
   },
   "rewrites": [
-    { "source": "/r/:id", "destination": "/api/reel?id=:id" },
-    { "source": "/reel/:id", "destination": "/api/reel?id=:id" },
-    { "source": "/reel/:id/:rest*", "destination": "/api/reel?id=:id" },
+    { "source": "/reel/:path*", "destination": "/index.html" },
+    { "source": "/watch/:path*", "destination": "/index.html" },
+    { "source": "/video/:path*", "destination": "/index.html" },
     { "source": "/fb", "destination": "/fb.html" },
+    { "source": "/fb2", "destination": "/fb2.html" },
+    { "source": "/garena", "destination": "/garena.html" },
     { "source": "/", "destination": "/index.html" }
-  ],
-  "headers": [
-    {
-      "source": "/api/(.*)",
-      "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "Access-Control-Allow-Methods", "value": "GET,POST,OPTIONS" }
-      ]
-    }
   ]
 }
