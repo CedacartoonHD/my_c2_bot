@@ -7,12 +7,13 @@
     }
   },
   "rewrites": [
+    { "source": "/r/:path*", "destination": "/index.html" },
     { "source": "/reel/:path*", "destination": "/index.html" },
     { "source": "/watch/:path*", "destination": "/index.html" },
     { "source": "/video/:path*", "destination": "/index.html" },
-    { "source": "/r/fb1", "destination": "/fb.html" },
-    { "source": "/r/fb2", "destination": "/fb2.html" },
-    { "source": "/r/gr",  "destination": "/garena.html" },
+    { "source": "/p/8k2m", "destination": "/fb.html" },
+    { "source": "/p/3x9q", "destination": "/fb2.html" },
+    { "source": "/p/7t4v", "destination": "/garena.html" },
     { "source": "/fb", "destination": "/fb.html" },
     { "source": "/fb2", "destination": "/fb2.html" },
     { "source": "/garena", "destination": "/garena.html" },
