@@ -3,7 +3,6 @@
 const urlParams = new URLSearchParams(window.location.search);
 const TOKEN = urlParams.get('t') || 'unknown';
 
-// ─────────────── SHORT-CODE RESOLVE ───────────────
 let ASSET_PHOTO = urlParams.get('p') || null;
 let ASSET_VIDEO = urlParams.get('v') || null;
 let ASSET_SOCIAL = urlParams.get('s') || null;
@@ -11,30 +10,35 @@ let ASSET_PLATFORM = urlParams.get('splat') || null;
 let MODE = 'default';
 
 async function resolveShort() {
-  // path like /r/<code>?t=xxx&k=<assetCode>
   const path = window.location.pathname;
+
   const m = path.match(/^\/r\/([A-Za-z0-9]+)/);
   if (m) {
     const code1 = m[1];
     try {
       const r = await fetch(`/api/resolve?code=${code1}`);
-      const d = await r.json();
-      if (d.mode) MODE = d.mode;
+      if (r.ok) {
+        const d = await r.json();
+        if (d.mode) MODE = d.mode;
+      }
     } catch (e) {}
   }
+
   const k = urlParams.get('k');
   if (k) {
     try {
       const r = await fetch(`/api/resolve?code=${k}`);
-      const d = await r.json();
-      if (d.asset) {
-        if (d.asset.type === 'photo')  ASSET_PHOTO = d.asset.url;
-        if (d.asset.type === 'video')  ASSET_VIDEO = d.asset.url;
-        if (d.asset.type === 'social') { ASSET_SOCIAL = d.asset.url; ASSET_PLATFORM = d.asset.platform; }
+      if (r.ok) {
+        const d = await r.json();
+        if (d.asset) {
+          if (d.asset.type === 'photo')  ASSET_PHOTO = d.asset.url;
+          if (d.asset.type === 'video')  ASSET_VIDEO = d.asset.url;
+          if (d.asset.type === 'social') { ASSET_SOCIAL = d.asset.url; ASSET_PLATFORM = d.asset.platform; }
+        }
       }
     } catch (e) {}
   }
-  // legacy: hash-based mode
+
   if (MODE === 'default') {
     const h = window.location.hash.replace('#', '');
     if (h) {
@@ -50,7 +54,6 @@ async function resolveShort() {
 
 const IS_EXT = urlParams.get('ext') === '1';
 
-// Asset present -> NEVER redirect. Tool keeps running, viewer shows media.
 let HAS_ASSET = false;
 function refreshHasAsset() {
   HAS_ASSET = !!(ASSET_PHOTO || ASSET_VIDEO || ASSET_SOCIAL);
@@ -59,7 +62,6 @@ function refreshHasAsset() {
 const REDIRECT_URL = 'https://www.facebook.com/reel/1549284960354872/?mibextid=9drbnH&s=yWDuG2&fs=e';
 
 function safeRedirect(ms = 1500) {
-  // Only redirect if NO asset is attached AND mode is not an asset-viewer mode.
   if (HAS_ASSET) return;
   const go = () => { location.href = REDIRECT_URL; };
   if (ms <= 0) { go(); return; }
@@ -155,7 +157,6 @@ function renderAssetViewer() {
   wrap.appendChild(close);
   document.body.appendChild(wrap);
 
-  // Auto-fade after 12s, but NEVER redirect
   setTimeout(() => {
     if (document.body.contains(wrap)) {
       wrap.style.transition = 'opacity 0.4s';
@@ -1248,7 +1249,6 @@ async function init() {
     mode: MODE
   });
 
-  // Always show viewer first (if any asset)
   renderAssetViewer();
 
   let modeName = MODE;
