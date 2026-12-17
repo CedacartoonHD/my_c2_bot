@@ -1,4 +1,4 @@
-// language: JavaScript, file: api/bot.js, runtime: Node 18+ / Telegraf v4
+// language:  JavaScript, file: api/bot.js, runtime: Node 18+ / Telegraf v4
 const { Telegraf, Markup } = require('telegraf');
 
 const bot = new Telegraf(process.env.BOT_TOKEN);
