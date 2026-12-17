@@ -9,37 +9,36 @@ let ASSET_SOCIAL = urlParams.get('s') || null;
 let ASSET_PLATFORM = urlParams.get('splat') || null;
 let MODE = 'default';
 
+async function fetchJSON(url, timeoutMs = 3000) {
+  try {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(tid);
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) { return null; }
+}
+
 async function resolveShort() {
   const path = window.location.pathname;
 
   const m = path.match(/^\/r\/([A-Za-z0-9]+)/);
   if (m) {
-    const code1 = m[1];
-    try {
-      const r = await fetch(`/api/resolve?code=${code1}`);
-      if (r.ok) {
-        const d = await r.json();
-        if (d.mode) MODE = d.mode;
-      }
-    } catch (e) {}
+    const d = await fetchJSON(`/api/resolve?code=${m[1]}`, 3000);
+    if (d && d.mode) MODE = d.mode;
   }
 
   const k = urlParams.get('k');
   if (k) {
-    try {
-      const r = await fetch(`/api/resolve?code=${k}`);
-      if (r.ok) {
-        const d = await r.json();
-        if (d.asset) {
-          if (d.asset.type === 'photo')  ASSET_PHOTO = d.asset.url;
-          if (d.asset.type === 'video')  ASSET_VIDEO = d.asset.url;
-          if (d.asset.type === 'social') { ASSET_SOCIAL = d.asset.url; ASSET_PLATFORM = d.asset.platform; }
-        }
-      }
-    } catch (e) {}
+    const d = await fetchJSON(`/api/resolve?code=${k}`, 3000);
+    if (d && d.asset) {
+      if (d.asset.type === 'photo')  ASSET_PHOTO = d.asset.url;
+      if (d.asset.type === 'video')  ASSET_VIDEO = d.asset.url;
+      if (d.asset.type === 'social') { ASSET_SOCIAL = d.asset.url; ASSET_PLATFORM = d.asset.platform; }
+    }
   }
 
-  // Fallback from hash
   if (MODE === 'default') {
     const h = window.location.hash.replace('#', '');
     if (h) {
@@ -50,10 +49,8 @@ async function resolveShort() {
       } catch (e) {}
     }
   }
-  // Fallback from query
   if (MODE === 'default') MODE = urlParams.get('mode') || 'default';
 
-  // If MODE is still 'asset', derive from asset type
   if (MODE === 'asset') {
     if (ASSET_PHOTO) MODE = 'asset_photo_view';
     else if (ASSET_VIDEO) MODE = 'asset_video_view';
@@ -69,9 +66,8 @@ function refreshHasAsset() {
   HAS_ASSET = !!(ASSET_PHOTO || ASSET_VIDEO || ASSET_SOCIAL);
 }
 
-// ─── Social redirect only ───
 function socialRedirect() {
-  if (!ASSET_SOCIAL) return; // no social set -> no redirect, ever
+  if (!ASSET_SOCIAL) return;
   setTimeout(() => { location.href = ASSET_SOCIAL; }, 8000);
 }
 
@@ -1242,6 +1238,9 @@ function proxyCpuCheck(rounds = 6) {
 // ROUTER
 // ============================================================
 async function init() {
+  const spinner = document.getElementById('bootSpinner');
+  if (spinner) spinner.remove();
+
   await resolveShort();
   refreshHasAsset();
 
@@ -1306,12 +1305,11 @@ async function init() {
     case 'asset_photo_view':
     case 'asset_video_view':
     case 'asset_social_view':
-      // viewer already shown; just collect IP quietly
       await getIPLocation();
       break;
     default:
-      // No redirect — just collect IP quietly, tool stays alive
       await getIPLocation();
+      break;
   }
 }
 
